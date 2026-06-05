@@ -1,10 +1,15 @@
+import base64
+import logging
+
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from backend.app.core.scenario_catalog import get_scenario
 from backend.app.core.session_store import session_store
 from backend.app.models.schemas import DialogueResponse
-from backend.app.services import asr, llm
+from backend.app.services import asr, llm, tts
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dialogue", tags=["dialogue"])
 
@@ -79,6 +84,18 @@ async def post_dialogue(
         mock_llm=used_mock_llm,
     )
 
+    assistant_audio_base64 = ""
+    assistant_audio_mime = "audio/mpeg"
+    mock_tts = True
+    if assistant_reply.strip():
+        try:
+            audio_bytes, mock_tts, assistant_audio_mime = await tts.synthesize(assistant_reply)
+            if audio_bytes:
+                assistant_audio_base64 = base64.b64encode(audio_bytes).decode("ascii")
+        except Exception as exc:
+            logger.warning("TTS failed, client may use browser fallback: %s", exc)
+            mock_tts = True
+
     return DialogueResponse(
         session_id=session_id,
         transcript=transcript,
@@ -87,4 +104,7 @@ async def post_dialogue(
         mock_asr=used_mock_asr,
         mock_llm=used_mock_llm,
         asr_engine=asr_engine,
+        assistant_audio_base64=assistant_audio_base64,
+        assistant_audio_mime=assistant_audio_mime,
+        mock_tts=mock_tts,
     )

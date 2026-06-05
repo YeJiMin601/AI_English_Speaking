@@ -46,3 +46,15 @@ class DialogueResponse(BaseModel):
         default="mock",
         description="mock | qwen | whisper",
     )
+    assistant_audio_base64: str = Field(
+        default="",
+        description="Base64-encoded MP3 of assistant_reply when TTS is available.",
+    )
+    assistant_audio_mime: str = Field(
+        default="audio/mpeg",
+        description="MIME type of assistant_audio_base64.",
+    )
+    mock_tts: bool = Field(
+        default=True,
+        description="True when no CosyVoice audio was synthesized (mock or fallback).",
+    )

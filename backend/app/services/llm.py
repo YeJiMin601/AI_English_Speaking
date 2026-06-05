@@ -37,7 +37,10 @@ def _load_system_prompt(scenario_id: str) -> str:
     path = PROMPTS_DIR / f"{scenario_id}.txt"
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
-    return "You are an English conversation partner. Reply in English only, under 80 words."
+    return (
+        "You are an English conversation partner. "
+        "Reply in 1-2 short sentences only (max 35 words)."
+    )
 
 
 def _build_messages(scenario_id: str, history: list[dict]) -> list[dict]:
@@ -69,13 +72,13 @@ async def reply_in_scenario(scenario_id: str, history: list[dict]) -> tuple[str,
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
     url = f"{base_url}/chat/completions"
-    model = settings.llm_model or "qwen-plus"
+    model = settings.llm_model or "qwen-turbo"
 
     payload = {
         "model": model,
         "messages": _build_messages(scenario_id, history),
-        "temperature": 0.7,
-        "max_tokens": 220,
+        "temperature": 0.5,
+        "max_tokens": 100,
     }
 
     async with httpx.AsyncClient(timeout=90.0) as client:
