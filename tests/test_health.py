@@ -1,0 +1,20 @@
+from fastapi.testclient import TestClient
+
+from backend.app.main import app
+
+client = TestClient(app)
+
+
+def test_health():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+
+
+def test_scenarios():
+    response = client.get("/api/scenarios")
+    assert response.status_code == 200
+    scenarios = response.json()
+    assert len(scenarios) >= 3
+    assert scenarios[0]["id"]

@@ -1,0 +1,107 @@
+from pathlib import Path
+
+import httpx
+
+from backend.app.config import PROJECT_ROOT, get_settings
+
+PROMPTS_DIR = PROJECT_ROOT / "backend" / "app" / "prompts"
+QWEN_CHAT_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+MOCK_REPLIES: dict[str, list[str]] = {
+    "interview": [
+        "Thanks for sharing. What was the biggest challenge in that experience?",
+        "Interesting. Why do you think you'd be a good fit for our team?",
+        "Could you give me a specific example of how you solved a difficult problem?",
+    ],
+    "ordering": [
+        "Sure! Would you like that hot or iced?",
+        "Got it. Anything else I can get for you today?",
+        "Would you like to pay now or keep the tab open?",
+    ],
+    "meeting": [
+        "Thanks. What's your top priority for next week?",
+        "Any blockers the team should know about?",
+        "Good point. Can you estimate when that will be done?",
+    ],
+}
+
+MOCK_DEFAULT = "I see. Could you tell me a bit more about that?"
+
+
+def _effective_llm_key() -> str:
+    settings = get_settings()
+    return (settings.llm_api_key or settings.asr_api_key or "").strip()
+
+
+def _load_system_prompt(scenario_id: str) -> str:
+    path = PROMPTS_DIR / f"{scenario_id}.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    return "You are an English conversation partner. Reply in English only, under 80 words."
+
+
+def _build_messages(scenario_id: str, history: list[dict]) -> list[dict]:
+    system_prompt = _load_system_prompt(scenario_id)
+    messages: list[dict] = [{"role": "system", "content": system_prompt}]
+    for item in history:
+        role = item.get("role")
+        text = item.get("text") or item.get("content") or ""
+        if role in ("user", "assistant") and text:
+            messages.append({"role": role, "content": text})
+    return messages
+
+
+def _mock_reply(scenario_id: str, history: list[dict]) -> str:
+    replies = MOCK_REPLIES.get(scenario_id, [MOCK_DEFAULT])
+    user_turns = sum(1 for m in history if m.get("role") == "user")
+    return replies[user_turns % len(replies)]
+
+
+async def reply_in_scenario(scenario_id: str, history: list[dict]) -> tuple[str, bool]:
+    """
+    Generate assistant reply for the scenario.
+    Returns (reply_text, used_mock).
+    """
+    api_key = _effective_llm_key()
+    if not api_key:
+        return _mock_reply(scenario_id, history), True
+
+    settings = get_settings()
+    base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
+    url = f"{base_url}/chat/completions"
+    model = settings.llm_model or "qwen-plus"
+
+    payload = {
+        "model": model,
+        "messages": _build_messages(scenario_id, history),
+        "temperature": 0.7,
+        "max_tokens": 220,
+    }
+
+    async with httpx.AsyncClient(timeout=90.0) as client:
+        response = await client.post(
+            url,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+        )
+        if response.is_error:
+            preview = response.text[:300]
+            raise httpx.HTTPStatusError(
+                f"LLM {response.status_code}: {preview}",
+                request=response.request,
+                response=response,
+            )
+        body = response.json()
+
+    try:
+        text = body["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ValueError(f"Unexpected LLM response: {body}") from exc
+
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("LLM returned an empty reply.")
+    return text, False
