@@ -4,6 +4,7 @@ let scenarioState = {};
 let isRecording = false;
 let recordingBound = false;
 let recordingScenarioId = null;
+let lastPlaybackTurns = [];
 
 let activePlayback = null;
 let activePlaybackBtn = null;
@@ -12,10 +13,21 @@ function createScenarioState() {
   return {
     sessionId: null,
     sessionMeta: null,
+    mode: "turn",
     started: false,
     ended: false,
     playbackUrls: [],
+    turns: [],
+    realtimeActive: false,
   };
+}
+
+function getSelectedMode() {
+  return document.querySelector('input[name="practice-mode"]:checked')?.value || "turn";
+}
+
+function isRealtimeMode(state) {
+  return state?.mode === "realtime";
 }
 
 function getChatLog(scenarioId) {
@@ -57,18 +69,74 @@ function buildScenarioPanel(s) {
       <p class="scenario-role">对话角色：${s.role_label} ↔ You</p>
       <p class="scenario-hint hint">${s.description}</p>
     </div>
-    <p class="hint">本会话 ID：<code class="session-id">—</code></p>
-    <div class="chat-log theme-${s.theme}"></div>
-    <div class="record-bar">
-      <button type="button" class="btn record btn-record" disabled>按住说话</button>
-      <span class="record-status"></span>
+    <p class="hint">本会话 ID：<code class="session-id">—</code> · 模式：<span class="session-mode">—</span></p>
+    <div class="turn-ui">
+      <div class="chat-log theme-${s.theme}"></div>
+      <div class="record-bar">
+        <button type="button" class="btn record btn-record" disabled>按住说话</button>
+        <span class="record-status"></span>
+      </div>
+      <p class="hint panel-tip turn-tip">松开后显示转写，可点「回放录音」。仅在本场景对话框中显示。</p>
     </div>
-    <p class="hint panel-tip">松开后显示转写，可点「回放录音」。仅在本场景对话框中显示。</p>
+    <div class="realtime-ui hidden">
+      <div class="realtime-status phase-ready">
+        <span class="realtime-icon">🎤</span>
+        <span class="realtime-label">准备开始实时对话</span>
+      </div>
+      <div class="realtime-wave"></div>
+      <p class="hint realtime-tip">开始后将持续聆听；说完一句并停顿约 1 秒，AI 会自动语音回复。建议使用耳机避免回声。对话中不显示文字。</p>
+    </div>
     <button type="button" class="btn btn-end-scenario">结束本场景练习</button>
+    <button type="button" class="btn btn-realtime-stop hidden" disabled>停止对话</button>
   `;
 
   panel.querySelector(".btn-end-scenario").addEventListener("click", () => endPractice(s.id));
+  panel.querySelector(".btn-realtime-stop").addEventListener("click", () => endPractice(s.id));
   return panel;
+}
+
+function applyPanelMode(scenarioId) {
+  const panel = getPanel(scenarioId);
+  const state = scenarioState[scenarioId];
+  if (!panel || !state) return;
+
+  const turnUi = panel.querySelector(".turn-ui");
+  const realtimeUi = panel.querySelector(".realtime-ui");
+  const realtime = isRealtimeMode(state);
+
+  if (realtime) {
+    turnUi.classList.add("hidden");
+    realtimeUi.classList.remove("hidden");
+  } else {
+    turnUi.classList.remove("hidden");
+    realtimeUi.classList.add("hidden");
+  }
+
+  const modeEl = panel.querySelector(".session-mode");
+  if (modeEl) {
+    modeEl.textContent = realtime ? "实时对话" : "一问一答";
+  }
+}
+
+function setRealtimeStatus(scenarioId, phase, label) {
+  const panel = getPanel(scenarioId);
+  if (!panel) return;
+  const status = panel.querySelector(".realtime-status");
+  const wave = panel.querySelector(".realtime-wave");
+  if (!status) return;
+
+  status.className = `realtime-status phase-${phase}`;
+  status.querySelector(".realtime-label").textContent = label;
+
+  const icon = status.querySelector(".realtime-icon");
+  if (phase === "listening") icon.textContent = "🎤";
+  else if (phase === "processing") icon.textContent = "⏳";
+  else if (phase === "speaking") icon.textContent = "🔊";
+  else icon.textContent = "💬";
+
+  if (wave) {
+    wave.classList.toggle("active", phase === "listening" || phase === "speaking");
+  }
 }
 
 async function loadScenarios() {
@@ -115,6 +183,7 @@ async function loadScenarios() {
 
 function stopActivePlayback() {
   AssistantTTS.stop();
+  SessionPlayback.stop();
   if (activePlayback) {
     activePlayback.pause();
     activePlayback.currentTime = 0;
@@ -239,15 +308,34 @@ function appendUserBubble(scenarioId, text, meta, audioBlob) {
   log.scrollTop = log.scrollHeight;
 }
 
+function pushTurn(state, turn) {
+  state.turns.push(turn);
+}
+
 function updatePanelControls(scenarioId) {
   const panel = getPanel(scenarioId);
   const state = scenarioState[scenarioId];
-  if (!panel) return;
+  if (!panel || !state) return;
+
+  const busy = AssistantTTS.isPlaying() || SessionPlayback.isPlaying();
+  const canInteract = state.started && !state.ended && state.sessionId && !busy;
 
   const recordBtn = panel.querySelector(".btn-record");
-  const canRecord =
-    state.started && !state.ended && state.sessionId && !AssistantTTS.isPlaying();
-  recordBtn.disabled = !canRecord;
+  if (recordBtn) recordBtn.disabled = !canInteract || isRecording;
+
+  const endBtn = panel.querySelector(".btn-end-scenario");
+  const stopBtn = panel.querySelector(".btn-realtime-stop");
+  if (isRealtimeMode(state)) {
+    if (endBtn) endBtn.classList.add("hidden");
+    if (stopBtn) {
+      stopBtn.classList.remove("hidden");
+      stopBtn.disabled = !(state.started && !state.ended && state.sessionId);
+      stopBtn.textContent = state.realtimeActive ? "停止对话" : "停止对话";
+    }
+  } else {
+    if (endBtn) endBtn.classList.remove("hidden");
+    if (stopBtn) stopBtn.classList.add("hidden");
+  }
 
   const sessionEl = panel.querySelector(".session-id");
   sessionEl.textContent = state.sessionId || "—";
@@ -255,6 +343,8 @@ function updatePanelControls(scenarioId) {
   if (state.sessionMeta?.practice_hint) {
     panel.querySelector(".scenario-hint").textContent = state.sessionMeta.practice_hint;
   }
+
+  applyPanelMode(scenarioId);
 }
 
 function switchScenarioPanel(scenarioId) {
@@ -295,6 +385,7 @@ async function startPractice() {
   const scenarioId = selectedScenarioId;
   const state = scenarioState[scenarioId];
   const btn = document.getElementById("btn-start");
+  const mode = getSelectedMode();
 
   if (state.started && !state.ended) {
     switchScenarioPanel(scenarioId);
@@ -308,28 +399,53 @@ async function startPractice() {
     const log = getChatLog(scenarioId);
     if (log) log.innerHTML = "";
     state.ended = false;
+    state.turns = [];
   }
 
   btn.disabled = true;
   try {
-    const session = await API.startSession(scenarioId);
+    const session = await API.startSession(scenarioId, mode);
     state.sessionId = session.session_id;
     state.sessionMeta = session;
+    state.mode = session.mode || mode;
     state.started = true;
     state.ended = false;
+    state.turns = [];
+    state.realtimeActive = false;
 
     const log = getChatLog(scenarioId);
     if (log) log.innerHTML = "";
 
-    appendAssistantBubble(scenarioId, session.role_label, session.opening_reply);
-    appendBubble(
-      scenarioId,
-      "system",
-      "这是「" + session.scenario_name + "」专属对话框。切换其他场景不会看到这里的消息。"
-    );
+    applyPanelMode(scenarioId);
+
+    if (isRealtimeMode(state)) {
+      pushTurn(state, {
+        role: "assistant",
+        text: session.opening_reply,
+        assistantAudioBase64: "",
+        assistantAudioMime: "audio/mpeg",
+        kind: "opening",
+      });
+      setRealtimeStatus(scenarioId, "speaking", "AI 开场中…");
+      await AssistantTTS.playAndWait(session.opening_reply, "", "");
+      await beginRealtimeListening(scenarioId);
+    } else {
+      appendAssistantBubble(scenarioId, session.role_label, session.opening_reply);
+      appendBubble(
+        scenarioId,
+        "system",
+        "这是「" + session.scenario_name + "」专属对话框。切换其他场景不会看到这里的消息。"
+      );
+      pushTurn(state, {
+        role: "assistant",
+        text: session.opening_reply,
+        kind: "opening",
+      });
+    }
 
     document.getElementById("section-practice").classList.remove("hidden");
     document.getElementById("section-summary").classList.add("hidden");
+    document.getElementById("transcript-panel").classList.add("hidden");
     switchScenarioPanel(scenarioId);
   } catch (e) {
     alert(`无法开始会话：${e.message}`);
@@ -360,6 +476,8 @@ function setupRecording() {
 
   document.addEventListener("mouseup", () => {
     if (!isRecording || !recordingScenarioId) return;
+    const state = scenarioState[recordingScenarioId];
+    if (isRealtimeMode(state)) return;
     const panel = getPanel(recordingScenarioId);
     const btn = panel?.querySelector(".btn-record");
     if (btn) stopRecord(recordingScenarioId, btn);
@@ -393,6 +511,7 @@ function setupRecording() {
 async function startRecord(scenarioId, btn) {
   const state = scenarioState[scenarioId];
   if (isRecording || !state?.sessionId || state.ended || AssistantTTS.isPlaying()) return;
+  if (isRealtimeMode(state)) return;
   AssistantTTS.stop();
   if (selectedScenarioId !== scenarioId) {
     selectedScenarioId = scenarioId;
@@ -410,10 +529,60 @@ async function startRecord(scenarioId, btn) {
   }
 }
 
+async function processDialogueTurn(scenarioId, blob, options = {}) {
+  const state = scenarioState[scenarioId];
+  const { showBubbles = true, onStatus } = options;
+  const result = await API.sendDialogue(state.sessionId, blob);
+
+  pushTurn(state, {
+    role: "user",
+    text: result.transcript,
+    audioBlob: blob,
+  });
+
+  if (showBubbles) {
+    const mockHint = result.mock_asr
+      ? "（MOCK 识别）"
+      : result.asr_engine === "qwen"
+        ? "（通义千问 ASR）"
+        : "（云端 ASR）";
+    appendUserBubble(scenarioId, result.transcript, mockHint, blob);
+  }
+
+  if (result.assistant_reply) {
+    pushTurn(state, {
+      role: "assistant",
+      text: result.assistant_reply,
+      assistantAudioBase64: result.assistant_audio_base64,
+      assistantAudioMime: result.assistant_audio_mime,
+    });
+
+    if (showBubbles) {
+      const speaker = result.role_label || state.sessionMeta?.role_label || "Assistant";
+      const llmHint = result.mock_llm ? "（MOCK 回复）" : "（通义千问）";
+      const ttsHint = result.mock_tts ? "" : " 🔊";
+      appendAssistantBubble(
+        scenarioId,
+        `${speaker} ${llmHint}${ttsHint}`,
+        result.assistant_reply
+      );
+    }
+
+    if (onStatus) onStatus("speaking", "AI 正在说话…");
+    await AssistantTTS.playAndWait(
+      result.assistant_reply,
+      result.assistant_audio_base64,
+      result.assistant_audio_mime
+    );
+  }
+
+  return result;
+}
+
 async function stopRecord(scenarioId, btn) {
   if (!isRecording) return;
   const state = scenarioState[scenarioId];
-  if (!state?.sessionId) return;
+  if (!state?.sessionId || isRealtimeMode(state)) return;
 
   isRecording = false;
   recordingScenarioId = null;
@@ -428,30 +597,7 @@ async function stopRecord(scenarioId, btn) {
       setRecordStatus(scenarioId, "录音太短，请重试。");
       return;
     }
-    const result = await API.sendDialogue(state.sessionId, blob);
-    const mockHint = result.mock_asr
-      ? "（MOCK 识别）"
-      : result.asr_engine === "qwen"
-        ? "（通义千问 ASR）"
-        : "（云端 ASR）";
-    appendUserBubble(scenarioId, result.transcript, mockHint, blob);
-
-    if (result.assistant_reply) {
-      const speaker = result.role_label || state.sessionMeta?.role_label || "Assistant";
-      const llmHint = result.mock_llm ? "（MOCK 回复）" : "（通义千问）";
-      const ttsHint = result.mock_tts ? "" : " 🔊";
-      appendAssistantBubble(
-        scenarioId,
-        `${speaker} ${llmHint}${ttsHint}`,
-        result.assistant_reply
-      );
-      AssistantTTS.play(
-        result.assistant_reply,
-        result.assistant_audio_base64,
-        result.assistant_audio_mime
-      );
-    }
-
+    await processDialogueTurn(scenarioId, blob, { showBubbles: true });
     setRecordStatus(scenarioId, "识别完成，可继续对话或回放录音。");
   } catch (e) {
     setRecordStatus(scenarioId, "");
@@ -461,9 +607,69 @@ async function stopRecord(scenarioId, btn) {
   }
 }
 
+async function beginRealtimeListening(scenarioId) {
+  const state = scenarioState[scenarioId];
+  if (!state?.sessionId || state.ended || !isRealtimeMode(state)) return;
+
+  try {
+    await RealtimeVAD.start({
+      onUtterance: (blob) => handleRealtimeUtterance(scenarioId, blob),
+      onPhaseChange: (phase, label) => setRealtimeStatus(scenarioId, phase, label),
+    });
+    state.realtimeActive = true;
+    setRealtimeStatus(scenarioId, "listening", "请开始说话，停顿后 AI 会自动回复");
+    updatePanelControls(scenarioId);
+  } catch (e) {
+    setRealtimeStatus(scenarioId, "ready", "无法开启麦克风");
+    alert(`实时对话启动失败：${e.message}`);
+  }
+}
+
+async function handleRealtimeUtterance(scenarioId, blob) {
+  const state = scenarioState[scenarioId];
+  if (!state?.realtimeActive || state.ended) return;
+
+  try {
+    setRealtimeStatus(scenarioId, "processing", "识别与回复中…");
+    await processDialogueTurn(scenarioId, blob, {
+      showBubbles: false,
+      onStatus: (phase, label) => setRealtimeStatus(scenarioId, phase, label),
+    });
+  } catch (e) {
+    setRealtimeStatus(scenarioId, "listening", "识别失败，请再说一次");
+    console.error(e);
+  }
+}
+
+function stopRealtimeListening() {
+  if (RealtimeVAD.isRunning()) {
+    RealtimeVAD.stop();
+  }
+}
+
+function renderTranscript(transcript, roleLabel) {
+  const log = document.getElementById("transcript-log");
+  log.innerHTML = "";
+
+  transcript.turns.forEach((turn) => {
+    const line = document.createElement("div");
+    line.className = `transcript-line ${turn.role}`;
+    const speaker =
+      turn.role === "user" ? "You" : roleLabel || transcript.role_label || "Assistant";
+    line.innerHTML = `<span class="speaker">${speaker}:</span><span class="text"></span>`;
+    line.querySelector(".text").textContent = turn.text;
+    log.appendChild(line);
+  });
+}
+
 async function endPractice(scenarioId) {
   const state = scenarioState[scenarioId];
   if (!state?.sessionId || state.ended) return;
+
+  if (state.realtimeActive) {
+    stopRealtimeListening();
+    state.realtimeActive = false;
+  }
 
   stopActivePlayback();
   try {
@@ -471,10 +677,26 @@ async function endPractice(scenarioId) {
     state.ended = true;
     updatePanelControls(scenarioId);
 
-    document.getElementById("section-summary").classList.remove("hidden");
     const name = state.sessionMeta?.scenario_name || scenariosById[scenarioId]?.name || "本场景";
-    document.getElementById("summary-content").textContent =
-      `「${name}」练习已结束。其他场景的对话记录仍保留在各自对话框中。`;
+    const summaryEl = document.getElementById("summary-content");
+    const transcriptPanel = document.getElementById("transcript-panel");
+
+    if (isRealtimeMode(state)) {
+      const transcript = await API.getTranscript(state.sessionId);
+      summaryEl.textContent = `「${name}」实时对话已结束。下方为完整文字稿。`;
+      renderTranscript(transcript, state.sessionMeta?.role_label);
+      transcriptPanel.classList.remove("hidden");
+      lastPlaybackTurns = state.turns.slice();
+      const playBtn = document.getElementById("btn-play-all");
+      playBtn.textContent = "▶ 播放全部对话";
+    } else {
+      summaryEl.textContent =
+        `「${name}」练习已结束。其他场景的对话记录仍保留在各自对话框中。`;
+      transcriptPanel.classList.add("hidden");
+      lastPlaybackTurns = [];
+    }
+
+    document.getElementById("section-summary").classList.remove("hidden");
 
     if (selectedScenarioId === scenarioId) {
       document.getElementById("btn-start").textContent = "重新开始本场景";
@@ -486,6 +708,27 @@ async function endPractice(scenarioId) {
 }
 
 document.getElementById("btn-start").addEventListener("click", startPractice);
+
+document.getElementById("btn-play-all").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-play-all");
+  if (SessionPlayback.isPlaying()) {
+    SessionPlayback.stop();
+    btn.textContent = "▶ 播放全部对话";
+    return;
+  }
+  if (!lastPlaybackTurns.length) {
+    alert("没有可播放的对话记录。");
+    return;
+  }
+  btn.textContent = "■ 停止播放";
+  try {
+    await SessionPlayback.playTimeline(lastPlaybackTurns);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    btn.textContent = "▶ 播放全部对话";
+  }
+});
 
 AssistantTTS.setOnStateChange(() => {
   if (selectedScenarioId) {

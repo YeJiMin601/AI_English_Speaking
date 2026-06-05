@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -12,8 +14,15 @@ class Scenario(BaseModel):
     )
 
 
+PracticeMode = Literal["turn", "realtime"]
+
+
 class SessionStartRequest(BaseModel):
     scenario_id: str = Field(..., examples=["interview"])
+    mode: PracticeMode = Field(
+        default="turn",
+        description="turn: show transcript per turn; realtime: hide text during practice.",
+    )
 
 
 class SessionStartResponse(BaseModel):
@@ -22,8 +31,25 @@ class SessionStartResponse(BaseModel):
     scenario_name: str
     role_label: str
     theme: str
+    mode: PracticeMode
     opening_reply: str
     practice_hint: str
+
+
+class TranscriptTurn(BaseModel):
+    role: str
+    text: str
+    at: str = ""
+    kind: str | None = None
+
+
+class TranscriptResponse(BaseModel):
+    session_id: str
+    scenario_id: str
+    scenario_name: str
+    role_label: str
+    mode: PracticeMode
+    turns: list[TranscriptTurn]
 
 
 class SessionEndRequest(BaseModel):
