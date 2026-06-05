@@ -29,8 +29,12 @@ const API = {
     return this.get("/api/scenarios");
   },
 
-  startSession(scenarioId) {
-    return this.post("/api/session/start", { scenario_id: scenarioId });
+  startSession(scenarioId, mode = "turn") {
+    return this.post("/api/session/start", { scenario_id: scenarioId, mode });
+  },
+
+  getTranscript(sessionId) {
+    return this.get(`/api/session/${sessionId}/transcript`);
   },
 
   endSession(sessionId) {

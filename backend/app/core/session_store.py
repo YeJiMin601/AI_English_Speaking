@@ -3,10 +3,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 
+VALID_MODES = frozenset({"turn", "realtime"})
+
+
 @dataclass
 class SessionRecord:
     session_id: str
     scenario_id: str
+    mode: str = "turn"
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: datetime | None = None
     messages: list[dict] = field(default_factory=list)
@@ -16,9 +20,9 @@ class SessionStore:
     def __init__(self) -> None:
         self._sessions: dict[str, SessionRecord] = {}
 
-    def create(self, scenario_id: str) -> SessionRecord:
+    def create(self, scenario_id: str, mode: str = "turn") -> SessionRecord:
         session_id = str(uuid.uuid4())
-        record = SessionRecord(session_id=session_id, scenario_id=scenario_id)
+        record = SessionRecord(session_id=session_id, scenario_id=scenario_id, mode=mode)
         self._sessions[session_id] = record
         return record
 
@@ -54,6 +58,24 @@ class SessionStore:
             if msg.get("role") in ("user", "assistant"):
                 history.append({"role": msg["role"], "text": msg["text"]})
         return history[-limit:]
+
+    def get_transcript(self, session_id: str) -> list[dict]:
+        record = self._sessions.get(session_id)
+        if record is None:
+            return []
+        turns: list[dict] = []
+        for msg in record.messages:
+            if msg.get("role") not in ("user", "assistant"):
+                continue
+            turns.append(
+                {
+                    "role": msg["role"],
+                    "text": msg.get("text", ""),
+                    "at": msg.get("at", ""),
+                    "kind": msg.get("kind"),
+                }
+            )
+        return turns
 
 
 session_store = SessionStore()

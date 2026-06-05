@@ -110,5 +110,28 @@ const AssistantTTS = (() => {
     onStateChange = handler;
   }
 
-  return { play, stop, isPlaying, setOnStateChange };
+  function playAndWait(text, audioBase64, mime) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+
+      const prevHandler = onStateChange;
+      setOnStateChange((isPlayingNow) => {
+        if (prevHandler) prevHandler(isPlayingNow);
+        if (!isPlayingNow) done();
+      });
+
+      play(text, audioBase64, mime);
+      if (!audioBase64 && (!window.speechSynthesis || !text)) {
+        done();
+      }
+      setTimeout(done, 45000);
+    });
+  }
+
+  return { play, playAndWait, stop, isPlaying, setOnStateChange };
 })();

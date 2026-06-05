@@ -9,7 +9,7 @@
   <body>
     <header class="header">
       <h1>AI 英语口语陪练</h1>
-      <p class="subtitle">三场景独立对话 · 百炼 ASR + LLM + CosyVoice 朗读</p>
+      <p class="subtitle">三场景 · 双模式（一问一答 / 实时对话）· 百炼 ASR + LLM + TTS</p>
       <p id="health-status" class="health">检查服务状态…</p>
     </header>
 
@@ -18,6 +18,23 @@
         <h2>1. 选择场景</h2>
         <p class="hint">每个场景有独立对话框；在场景 A 的练习内容不会出现在场景 B。</p>
         <div id="scenario-list" class="scenario-list">加载中…</div>
+        <div id="section-mode" class="mode-select">
+          <h3>2. 选择模式</h3>
+          <label class="mode-item">
+            <input type="radio" name="practice-mode" value="turn" checked />
+            <div>
+              <strong>模式一：一问一答</strong>
+              <span>按住说话，实时显示转写与 AI 回复，可逐条回放录音。</span>
+            </div>
+          </label>
+          <label class="mode-item">
+            <input type="radio" name="practice-mode" value="realtime" />
+            <div>
+              <strong>模式二：实时对话</strong>
+              <span>一次开始、连续对话；说完停顿后 AI 自动语音回复；点停止后查看文字稿。</span>
+            </div>
+          </label>
+        </div>
         <button id="btn-start" class="btn primary" disabled>开始练习</button>
       </section>
 
@@ -26,8 +43,13 @@
       </div>
 
       <section class="card hidden" id="section-summary">
-        <h2>3. 课后总结</h2>
-        <p id="summary-content" class="placeholder">总结接口尚未实现。</p>
+        <h2>3. 练习回顾</h2>
+        <p id="summary-content" class="placeholder">练习结束后将在此显示回顾。</p>
+        <div id="transcript-panel" class="transcript-panel hidden">
+          <h3>对话文字稿</h3>
+          <div id="transcript-log" class="transcript-log"></div>
+          <button type="button" id="btn-play-all" class="btn primary">▶ 播放全部对话</button>
+        </div>
       </section>
     </main>
 
@@ -38,6 +60,8 @@
     <script src="/js/api.js"></script>
     <script src="/js/audio.js"></script>
     <script src="/js/tts.js"></script>
+    <script src="/js/realtime-vad.js"></script>
+    <script src="/js/session-playback.js"></script>
     <script src="/js/app.js"></script>
   </body>
 </html>

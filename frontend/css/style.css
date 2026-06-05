@@ -364,3 +364,156 @@ code {
   font-size: 0.85em;
   word-break: break-all;
 }
+
+.mode-select {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mode-select h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.mode-item {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mode-item:has(input:checked) {
+  border-color: var(--accent);
+  background: #eff6ff;
+}
+
+.mode-item input {
+  margin-top: 0.25rem;
+}
+
+.mode-item strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.mode-item span {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.realtime-ui {
+  margin-bottom: 1rem;
+}
+
+.realtime-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  margin-bottom: 0.75rem;
+}
+
+.realtime-icon {
+  font-size: 1.5rem;
+}
+
+.realtime-label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.realtime-status.phase-listening {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.realtime-status.phase-processing {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.realtime-status.phase-speaking {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.realtime-wave {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), #93c5fd, var(--accent));
+  background-size: 200% 100%;
+  margin-bottom: 0.75rem;
+  opacity: 0;
+}
+
+.realtime-wave.active {
+  opacity: 1;
+  animation: wave-slide 1.2s linear infinite;
+}
+
+@keyframes wave-slide {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.btn-realtime-stop {
+  margin-top: 0.5rem;
+  width: 100%;
+  background: #64748b;
+  color: #fff;
+  border-color: #64748b;
+}
+
+.btn-realtime-stop:hover:not(:disabled) {
+  background: #475569;
+}
+
+.transcript-panel {
+  margin-top: 1rem;
+}
+
+.transcript-panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.transcript-log {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  background: #fafafa;
+}
+
+.transcript-line {
+  margin-bottom: 0.65rem;
+  font-size: 0.92rem;
+}
+
+.transcript-line .speaker {
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+
+.transcript-line.user .speaker {
+  color: #1d4ed8;
+}
+
+.transcript-line.assistant .speaker {
+  color: #7c3aed;
+}

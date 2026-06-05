@@ -1,8 +1,12 @@
+import io
+
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
 
 client = TestClient(app)
+
+FAKE_AUDIO = b"0" * 500
 
 
 def test_session_start_interview_opening():
@@ -13,7 +17,19 @@ def test_session_start_interview_opening():
     assert data["scenario_name"] == "Job Interview"
     assert data["role_label"] == "Hiring Manager"
     assert data["theme"] == "interview"
+    assert data["mode"] == "turn"
     assert "introduce yourself" in data["opening_reply"].lower()
+
+
+def test_session_start_realtime_mode():
+    res = client.post(
+        "/api/session/start",
+        json={"scenario_id": "ordering", "mode": "realtime"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "realtime"
+    assert data["scenario_id"] == "ordering"
 
 
 def test_session_start_ordering_opening():
@@ -34,4 +50,34 @@ def test_session_start_meeting_opening():
 
 def test_session_unknown_scenario():
     res = client.post("/api/session/start", json={"scenario_id": "unknown"})
+    assert res.status_code == 404
+
+
+def test_session_transcript_includes_opening_and_dialogue():
+    start = client.post(
+        "/api/session/start",
+        json={"scenario_id": "interview", "mode": "realtime"},
+    )
+    session_id = start.json()["session_id"]
+
+    client.post(
+        "/api/dialogue",
+        data={"session_id": session_id},
+        files={"audio": ("test.webm", io.BytesIO(FAKE_AUDIO), "audio/webm")},
+    )
+
+    res = client.get(f"/api/session/{session_id}/transcript")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["session_id"] == session_id
+    assert data["mode"] == "realtime"
+    assert len(data["turns"]) >= 3
+    roles = [t["role"] for t in data["turns"]]
+    assert roles[0] == "assistant"
+    assert "user" in roles
+    assert roles.count("assistant") >= 2
+
+
+def test_session_transcript_unknown_session():
+    res = client.get("/api/session/00000000-0000-0000-0000-000000000000/transcript")
     assert res.status_code == 404
