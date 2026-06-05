@@ -1,6 +1,12 @@
 from fastapi import APIRouter, Request
 
-from backend.app.config import asr_is_configured, get_settings, llm_is_configured, resolved_asr_provider
+from backend.app.config import (
+    asr_is_configured,
+    get_settings,
+    llm_is_configured,
+    resolved_asr_provider,
+    tts_is_configured,
+)
 
 router = APIRouter(tags=["health"])
 
@@ -17,5 +23,8 @@ def health(request: Request) -> dict:
         "asr_model": settings.asr_model if asr_is_configured() else None,
         "llm_configured": llm_is_configured(),
         "llm_model": settings.llm_model if llm_is_configured() else None,
+        "tts_configured": tts_is_configured(),
+        "tts_model": settings.tts_model if tts_is_configured() else None,
+        "tts_voice": settings.tts_voice if tts_is_configured() else None,
         "message": "AI English Speaking Coach is running.",
     }

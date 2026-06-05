@@ -30,6 +30,8 @@ def test_dialogue_mock_asr():
     assert "latte" in data["transcript"].lower()
     assert data["assistant_reply"]
     assert data["mock_llm"] is True
+    assert data["mock_tts"] is True
+    assert data["assistant_audio_base64"] == ""
     assert data["role_label"] == "Waiter"
 
 

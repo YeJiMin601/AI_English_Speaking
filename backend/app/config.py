@@ -25,8 +25,11 @@ class Settings(BaseSettings):
     asr_provider: str = "auto"
     asr_model: str = "qwen3-asr-flash"
 
+    tts_enabled: bool = True
     tts_api_key: str = ""
     tts_base_url: str = ""
+    tts_model: str = "cosyvoice-v3-flash"
+    tts_voice: str = "longanyang"
 
 
 @lru_cache
@@ -48,3 +51,12 @@ def resolved_asr_provider() -> str:
 def llm_is_configured() -> bool:
     settings = get_settings()
     return bool((settings.llm_api_key or settings.asr_api_key or "").strip())
+
+
+def tts_is_configured() -> bool:
+    settings = get_settings()
+    return bool(_tts_key(settings)) and settings.tts_enabled
+
+
+def _tts_key(settings: Settings) -> str:
+    return (settings.tts_api_key or settings.llm_api_key or settings.asr_api_key or "").strip()

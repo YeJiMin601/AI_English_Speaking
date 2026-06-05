@@ -34,9 +34,12 @@ async function initHealth() {
       ? `ASR:通义 (${data.asr_model || "qwen3-asr-flash"})`
       : "ASR:MOCK";
     const llmPart = data.llm_configured
-      ? `LLM:通义 (${data.llm_model || "qwen-plus"})`
+      ? `LLM:通义 (${data.llm_model || "qwen-turbo"})`
       : "LLM:MOCK";
-    el.textContent = `服务正常 · ${asrPart} · ${llmPart}`;
+    const ttsPart = data.tts_configured
+      ? `TTS:CosyVoice (${data.tts_voice || "longanyang"})`
+      : "TTS:浏览器朗读";
+    el.textContent = `服务正常 · ${asrPart} · ${llmPart} · ${ttsPart}`;
     el.classList.add("ok");
   } catch (e) {
     el.textContent = `服务不可用：${e.message}`;
@@ -111,6 +114,7 @@ async function loadScenarios() {
 }
 
 function stopActivePlayback() {
+  AssistantTTS.stop();
   if (activePlayback) {
     activePlayback.pause();
     activePlayback.currentTime = 0;
@@ -241,7 +245,8 @@ function updatePanelControls(scenarioId) {
   if (!panel) return;
 
   const recordBtn = panel.querySelector(".btn-record");
-  const canRecord = state.started && !state.ended && state.sessionId;
+  const canRecord =
+    state.started && !state.ended && state.sessionId && !AssistantTTS.isPlaying();
   recordBtn.disabled = !canRecord;
 
   const sessionEl = panel.querySelector(".session-id");
@@ -387,7 +392,8 @@ function setupRecording() {
 
 async function startRecord(scenarioId, btn) {
   const state = scenarioState[scenarioId];
-  if (isRecording || !state?.sessionId || state.ended) return;
+  if (isRecording || !state?.sessionId || state.ended || AssistantTTS.isPlaying()) return;
+  AssistantTTS.stop();
   if (selectedScenarioId !== scenarioId) {
     selectedScenarioId = scenarioId;
     switchScenarioPanel(scenarioId);
@@ -433,7 +439,17 @@ async function stopRecord(scenarioId, btn) {
     if (result.assistant_reply) {
       const speaker = result.role_label || state.sessionMeta?.role_label || "Assistant";
       const llmHint = result.mock_llm ? "（MOCK 回复）" : "（通义千问）";
-      appendAssistantBubble(scenarioId, `${speaker} ${llmHint}`, result.assistant_reply);
+      const ttsHint = result.mock_tts ? "" : " 🔊";
+      appendAssistantBubble(
+        scenarioId,
+        `${speaker} ${llmHint}${ttsHint}`,
+        result.assistant_reply
+      );
+      AssistantTTS.play(
+        result.assistant_reply,
+        result.assistant_audio_base64,
+        result.assistant_audio_mime
+      );
     }
 
     setRecordStatus(scenarioId, "识别完成，可继续对话或回放录音。");
@@ -470,6 +486,12 @@ async function endPractice(scenarioId) {
 }
 
 document.getElementById("btn-start").addEventListener("click", startPractice);
+
+AssistantTTS.setOnStateChange(() => {
+  if (selectedScenarioId) {
+    updatePanelControls(selectedScenarioId);
+  }
+});
 
 initHealth();
 loadScenarios();
