@@ -1,5 +1,6 @@
 import io
 
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
@@ -21,7 +22,16 @@ def test_session_start_interview_opening():
     assert "introduce yourself" in data["opening_reply"].lower()
 
 
-def test_session_start_realtime_mode():
+def test_session_start_realtime_mode(monkeypatch: pytest.MonkeyPatch):
+    from backend.app.api import session as session_api
+    from backend.app.core.scenario_variants import get_variant
+
+    monkeypatch.setattr(
+        session_api,
+        "pick_variant",
+        lambda scenario_id, rng=None: get_variant(scenario_id, "italian"),
+    )
+
     res = client.post(
         "/api/session/start",
         json={"scenario_id": "ordering", "mode": "realtime"},
@@ -30,6 +40,13 @@ def test_session_start_realtime_mode():
     data = res.json()
     assert data["mode"] == "realtime"
     assert data["scenario_id"] == "ordering"
+    assert data["variant_id"] == "italian"
+    assert data["variant_label"] == "Bella Pasta Trattoria"
+    assert data["scene_description"]
+    assert "意大利" in data["scene_description"]
+    assert data["opening_reply"]
+    assert "Bella Pasta" not in data["opening_reply"]
+    assert data["mock_opening"] is True
 
 
 def test_session_start_ordering_opening():

@@ -34,6 +34,17 @@ class SessionStartResponse(BaseModel):
     mode: PracticeMode
     opening_reply: str
     practice_hint: str
+    variant_id: str = ""
+    variant_label: str = ""
+    variant_label_zh: str = ""
+    scene_hint: str = ""
+    scene_description: str = Field(
+        default="",
+        description="Full environment text for on-screen display only (not spoken).",
+    )
+    mock_opening: bool = False
+    opening_audio_base64: str = ""
+    opening_audio_mime: str = "audio/mpeg"
 
 
 class TranscriptTurn(BaseModel):
