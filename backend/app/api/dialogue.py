@@ -67,6 +67,7 @@ async def post_dialogue(
         assistant_reply, used_mock_llm = await llm.reply_in_scenario(
             record.scenario_id,
             history,
+            scene_context=record.scene_context,
         )
     except httpx.HTTPStatusError as exc:
         err_text = exc.response.text[:400] if exc.response is not None else str(exc)

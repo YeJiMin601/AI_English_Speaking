@@ -43,8 +43,30 @@ def _load_system_prompt(scenario_id: str) -> str:
     )
 
 
-def _build_messages(scenario_id: str, history: list[dict]) -> list[dict]:
+def _scene_context_block(scene_context: dict | None) -> str:
+    if not scene_context:
+        return ""
+    label = scene_context.get("variant_label_en") or ""
+    setting = scene_context.get("setting") or ""
+    hint = scene_context.get("scene_hint_zh") or ""
+    parts = [f"Current sub-setting: {label}."]
+    if setting:
+        parts.append(f"Details: {setting}")
+    if hint:
+        parts.append(f"Learner context (zh): {hint}")
+    parts.append("Stay in this setting for the whole session.")
+    return "\n".join(parts)
+
+
+def _build_messages(
+    scenario_id: str,
+    history: list[dict],
+    scene_context: dict | None = None,
+) -> list[dict]:
     system_prompt = _load_system_prompt(scenario_id)
+    context_block = _scene_context_block(scene_context)
+    if context_block:
+        system_prompt = f"{system_prompt}\n\n{context_block}"
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
     for item in history:
         role = item.get("role")
@@ -60,7 +82,11 @@ def _mock_reply(scenario_id: str, history: list[dict]) -> str:
     return replies[user_turns % len(replies)]
 
 
-async def reply_in_scenario(scenario_id: str, history: list[dict]) -> tuple[str, bool]:
+async def reply_in_scenario(
+    scenario_id: str,
+    history: list[dict],
+    scene_context: dict | None = None,
+) -> tuple[str, bool]:
     """
     Generate assistant reply for the scenario.
     Returns (reply_text, used_mock).
@@ -76,7 +102,7 @@ async def reply_in_scenario(scenario_id: str, history: list[dict]) -> tuple[str,
 
     payload = {
         "model": model,
-        "messages": _build_messages(scenario_id, history),
+        "messages": _build_messages(scenario_id, history, scene_context),
         "temperature": 0.5,
         "max_tokens": 100,
     }

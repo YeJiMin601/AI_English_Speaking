@@ -5,6 +5,7 @@ let isRecording = false;
 let recordingBound = false;
 let recordingScenarioId = null;
 let lastPlaybackTurns = [];
+let openingInProgress = false;
 
 let activePlayback = null;
 let activePlaybackBtn = null;
@@ -19,6 +20,7 @@ function createScenarioState() {
     playbackUrls: [],
     turns: [],
     realtimeActive: false,
+    preparingRealtime: false,
   };
 }
 
@@ -79,12 +81,22 @@ function buildScenarioPanel(s) {
       <p class="hint panel-tip turn-tip">松开后显示转写，可点「回放录音」。仅在本场景对话框中显示。</p>
     </div>
     <div class="realtime-ui hidden">
+      <div class="scene-hint-card hidden">
+        <p class="scene-hint-title">情景</p>
+        <p class="scene-hint-variant"></p>
+        <p class="scene-hint-text"></p>
+      </div>
+      <div class="realtime-opening-banner hidden">
+        <div class="opening-avatar" aria-hidden="true">🔊</div>
+        <p class="opening-role"></p>
+        <p class="opening-message">正在准备…</p>
+      </div>
       <div class="realtime-status phase-ready">
         <span class="realtime-icon">🎤</span>
         <span class="realtime-label">准备开始实时对话</span>
       </div>
       <div class="realtime-wave"></div>
-      <p class="hint realtime-tip">开始后将持续聆听；说完一句并停顿约 1 秒，AI 会自动语音回复。建议使用耳机避免回声。对话中不显示文字。</p>
+      <p class="hint realtime-tip">加载完成后 AI 会先开口引导；随后你说话并短暂停顿，AI 将自动回复。建议使用耳机。</p>
     </div>
     <button type="button" class="btn btn-end-scenario">结束本场景练习</button>
     <button type="button" class="btn btn-realtime-stop hidden" disabled>停止对话</button>
@@ -118,6 +130,42 @@ function applyPanelMode(scenarioId) {
   }
 }
 
+function renderSceneHint(scenarioId, session) {
+  const panel = getPanel(scenarioId);
+  if (!panel || !session) return;
+  const card = panel.querySelector(".scene-hint-card");
+  if (!card) return;
+
+  const description =
+    session.scene_description ||
+    session.scene_hint ||
+    session.practice_hint ||
+    "";
+  if (!description && !session.variant_label) {
+    card.classList.add("hidden");
+    return;
+  }
+
+  const variantEl = card.querySelector(".scene-hint-variant");
+  const textEl = card.querySelector(".scene-hint-text");
+  variantEl.textContent = "情景";
+  textEl.textContent = description;
+  card.classList.remove("hidden");
+}
+
+function setRealtimeOpeningBanner(scenarioId, { role = "", message = "", visible = false } = {}) {
+  const panel = getPanel(scenarioId);
+  if (!panel) return;
+  const banner = panel.querySelector(".realtime-opening-banner");
+  if (!banner) return;
+  const roleEl = banner.querySelector(".opening-role");
+  const msgEl = banner.querySelector(".opening-message");
+  if (roleEl) roleEl.textContent = role;
+  if (msgEl) msgEl.textContent = message;
+  banner.classList.toggle("hidden", !visible);
+  banner.classList.toggle("active", visible);
+}
+
 function setRealtimeStatus(scenarioId, phase, label) {
   const panel = getPanel(scenarioId);
   if (!panel) return;
@@ -129,14 +177,67 @@ function setRealtimeStatus(scenarioId, phase, label) {
   status.querySelector(".realtime-label").textContent = label;
 
   const icon = status.querySelector(".realtime-icon");
-  if (phase === "listening") icon.textContent = "🎤";
+  if (phase === "loading") icon.textContent = "✨";
+  else if (phase === "listening") icon.textContent = "🎤";
   else if (phase === "processing") icon.textContent = "⏳";
-  else if (phase === "speaking") icon.textContent = "🔊";
+  else if (phase === "speaking" || phase === "opening") icon.textContent = "🔊";
   else icon.textContent = "💬";
 
   if (wave) {
-    wave.classList.toggle("active", phase === "listening" || phase === "speaking");
+    wave.classList.toggle(
+      "active",
+      phase === "listening" || phase === "speaking" || phase === "opening"
+    );
   }
+}
+
+function prepareRealtimePracticeShell(scenarioId) {
+  document.getElementById("section-practice").classList.remove("hidden");
+  document.getElementById("section-summary").classList.add("hidden");
+  document.getElementById("transcript-panel").classList.add("hidden");
+  switchScenarioPanel(scenarioId);
+  setRealtimeOpeningBanner(scenarioId, {
+    visible: true,
+    role: "",
+    message: "正在进入情景，生成开场白与语音…",
+  });
+  setRealtimeStatus(scenarioId, "loading", "加载中，请稍候…");
+}
+
+async function playImmersiveOpening(scenarioId, session) {
+  const state = scenarioState[scenarioId];
+  const speaker = session.role_label || "Assistant";
+  renderSceneHint(scenarioId, session);
+  setRealtimeOpeningBanner(scenarioId, {
+    visible: true,
+    role: speaker,
+    message: "请先聆听 AI 开场，无需您先打招呼",
+  });
+  setRealtimeStatus(scenarioId, "opening", `${speaker} 正在开口，请聆听…`);
+
+  pushTurn(state, {
+    role: "assistant",
+    text: session.opening_reply,
+    assistantAudioBase64: session.opening_audio_base64 || "",
+    assistantAudioMime: session.opening_audio_mime || "audio/mpeg",
+    kind: "opening",
+  });
+
+  openingInProgress = true;
+  try {
+    await AudioUnlock.unlock();
+    await new Promise((r) => setTimeout(r, 50));
+    await AssistantTTS.playAndWait(
+      session.opening_reply,
+      session.opening_audio_base64 || "",
+      session.opening_audio_mime || "audio/mpeg"
+    );
+  } finally {
+    openingInProgress = false;
+  }
+
+  setRealtimeOpeningBanner(scenarioId, { visible: false });
+  state.openingPlayed = true;
 }
 
 async function loadScenarios() {
@@ -348,7 +449,9 @@ function updatePanelControls(scenarioId) {
 }
 
 function switchScenarioPanel(scenarioId) {
-  stopActivePlayback();
+  if (!openingInProgress) {
+    stopActivePlayback();
+  }
 
   document.querySelectorAll(".scenario-panel").forEach((p) => p.classList.add("hidden"));
   const panel = getPanel(scenarioId);
@@ -357,7 +460,7 @@ function switchScenarioPanel(scenarioId) {
   const state = scenarioState[scenarioId];
   const practiceRoot = document.getElementById("section-practice");
 
-  if (state?.started) {
+  if (state?.started || state?.preparingRealtime) {
     practiceRoot.classList.remove("hidden");
     document.getElementById("section-summary").classList.add("hidden");
   } else {
@@ -403,6 +506,17 @@ async function startPractice() {
   }
 
   btn.disabled = true;
+  await AudioUnlock.unlock();
+
+  const isRealtime = mode === "realtime";
+  if (isRealtime) {
+    state.mode = "realtime";
+    state.preparingRealtime = true;
+    applyPanelMode(scenarioId);
+    prepareRealtimePracticeShell(scenarioId);
+    btn.textContent = "准备中…";
+  }
+
   try {
     const session = await API.startSession(scenarioId, mode);
     state.sessionId = session.session_id;
@@ -412,6 +526,7 @@ async function startPractice() {
     state.ended = false;
     state.turns = [];
     state.realtimeActive = false;
+    state.preparingRealtime = false;
 
     const log = getChatLog(scenarioId);
     if (log) log.innerHTML = "";
@@ -419,15 +534,7 @@ async function startPractice() {
     applyPanelMode(scenarioId);
 
     if (isRealtimeMode(state)) {
-      pushTurn(state, {
-        role: "assistant",
-        text: session.opening_reply,
-        assistantAudioBase64: "",
-        assistantAudioMime: "audio/mpeg",
-        kind: "opening",
-      });
-      setRealtimeStatus(scenarioId, "speaking", "AI 开场中…");
-      await AssistantTTS.playAndWait(session.opening_reply, "", "");
+      await playImmersiveOpening(scenarioId, session);
       await beginRealtimeListening(scenarioId);
     } else {
       appendAssistantBubble(scenarioId, session.role_label, session.opening_reply);
@@ -447,9 +554,16 @@ async function startPractice() {
     document.getElementById("section-summary").classList.add("hidden");
     document.getElementById("transcript-panel").classList.add("hidden");
     switchScenarioPanel(scenarioId);
+    if (isRealtimeMode(state)) {
+      btn.textContent = "本场景练习中";
+    }
   } catch (e) {
+    state.preparingRealtime = false;
+    setRealtimeOpeningBanner(scenarioId, { visible: false });
     alert(`无法开始会话：${e.message}`);
     btn.disabled = false;
+    btn.textContent = "开始练习";
+    switchScenarioPanel(scenarioId);
   }
 }
 
@@ -617,7 +731,11 @@ async function beginRealtimeListening(scenarioId) {
       onPhaseChange: (phase, label) => setRealtimeStatus(scenarioId, phase, label),
     });
     state.realtimeActive = true;
-    setRealtimeStatus(scenarioId, "listening", "请开始说话，停顿后 AI 会自动回复");
+    setRealtimeStatus(
+      scenarioId,
+      "listening",
+      "AI 已开场，请用英语回应；说完停顿后 AI 会继续回复"
+    );
     updatePanelControls(scenarioId);
   } catch (e) {
     setRealtimeStatus(scenarioId, "ready", "无法开启麦克风");
@@ -707,7 +825,18 @@ async function endPractice(scenarioId) {
   }
 }
 
-document.getElementById("btn-start").addEventListener("click", startPractice);
+const btnStartPractice = document.getElementById("btn-start");
+btnStartPractice.addEventListener("mousedown", () => {
+  void AudioUnlock.unlock();
+});
+btnStartPractice.addEventListener(
+  "touchstart",
+  () => {
+    void AudioUnlock.unlock();
+  },
+  { passive: true }
+);
+btnStartPractice.addEventListener("click", startPractice);
 
 document.getElementById("btn-play-all").addEventListener("click", async () => {
   const btn = document.getElementById("btn-play-all");
