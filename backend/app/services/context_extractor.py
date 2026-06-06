@@ -1,4 +1,4 @@
-"""Extract text from uploaded TXT/MD/PDF for LLM context injection."""
+"""Extract text from uploaded TXT/MD/PDF/images for LLM context injection."""
 
 import io
 from pathlib import Path
@@ -6,19 +6,30 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 
 from backend.app.core.context_types import ScenarioContextSpec, get_context_spec
+from backend.app.services import document_ocr, pdf_render
 
 MAX_CONTEXT_CHARS = 3500
 MAX_FILE_BYTES = 5 * 1024 * 1024
 PREVIEW_CHARS = 120
 
-ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf"}
+TEXT_EXTENSIONS = {".txt", ".md"}
+PDF_EXTENSIONS = {".pdf"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | PDF_EXTENSIONS | IMAGE_EXTENSIONS
+
+IMAGE_MIME_BY_EXT = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
 
 
 def _normalize_extension(filename: str) -> str:
     return Path(filename or "").suffix.lower()
 
 
-def _extract_pdf_text(data: bytes) -> str:
+def _extract_pdf_text_layer(data: bytes) -> str:
     try:
         from pypdf import PdfReader
     except ImportError as exc:
@@ -36,17 +47,68 @@ def _extract_pdf_text(data: bytes) -> str:
     return "\n\n".join(parts)
 
 
-def _extract_text_bytes(data: bytes, filename: str) -> str:
+def _decode_text_bytes(data: bytes) -> str:
+    for encoding in ("utf-8", "utf-8-sig", "gb18030", "latin-1"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise HTTPException(status_code=400, detail="Could not decode text file.")
+
+
+async def _ocr_pdf_pages(data: bytes, scenario_id: str) -> tuple[str, bool]:
+    try:
+        page_images = pdf_render.pdf_pages_to_png_bytes(data)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    if not page_images:
+        return "", False
+
+    parts: list[str] = []
+    used_mock = True
+    for image_bytes in page_images:
+        text, mock = await document_ocr.ocr_image_bytes(
+            image_bytes,
+            "image/png",
+            scenario_id=scenario_id,
+        )
+        if text.strip():
+            parts.append(text.strip())
+        used_mock = used_mock and mock
+    return "\n\n".join(parts), used_mock
+
+
+async def _extract_raw_text(
+    data: bytes,
+    filename: str,
+    scenario_id: str,
+) -> tuple[str, str, bool]:
+    """
+    Returns (raw_text, extraction_method, used_mock_ocr).
+    extraction_method: text | ocr
+    """
     ext = _normalize_extension(filename)
-    if ext in (".txt", ".md"):
-        for encoding in ("utf-8", "utf-8-sig", "gb18030", "latin-1"):
-            try:
-                return data.decode(encoding)
-            except UnicodeDecodeError:
-                continue
-        raise HTTPException(status_code=400, detail="Could not decode text file.")
-    if ext == ".pdf":
-        return _extract_pdf_text(data)
+
+    if ext in TEXT_EXTENSIONS:
+        return _decode_text_bytes(data), "text", False
+
+    if ext in IMAGE_EXTENSIONS:
+        mime = IMAGE_MIME_BY_EXT.get(ext, "image/png")
+        text, used_mock = await document_ocr.ocr_image_bytes(
+            data,
+            mime,
+            scenario_id=scenario_id,
+        )
+        return text, "ocr", used_mock
+
+    if ext in PDF_EXTENSIONS:
+        text_layer = _extract_pdf_text_layer(data)
+        if text_layer.strip():
+            return text_layer, "text", False
+        ocr_text, used_mock = await _ocr_pdf_pages(data, scenario_id)
+        return ocr_text, "ocr", used_mock
+
     raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
 
@@ -103,9 +165,27 @@ async def extract_context_material(
     if len(data) > MAX_FILE_BYTES:
         raise HTTPException(status_code=400, detail="File too large (max 5 MB).")
 
-    raw_text = _extract_text_bytes(data, filename)
+    try:
+        raw_text, extraction_method, mock_ocr = await _extract_raw_text(
+            data,
+            filename,
+            scenario_id,
+        )
+    except HTTPException:
+        raise
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"OCR failed: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not parse uploaded file: {exc}") from exc
+
     if not raw_text.strip():
-        raise HTTPException(status_code=400, detail="No readable text found in the file.")
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No readable text found. If this is a scanned or image-based PDF, "
+                "try a clearer file or upload a PNG/JPG photo of the document."
+            ),
+        )
 
     excerpt = _truncate(raw_text)
     return {
@@ -116,4 +196,6 @@ async def extract_context_material(
         "preview": _preview(excerpt),
         "excerpt": excerpt,
         "prompt_label": _prompt_label(spec),
+        "extraction_method": extraction_method,
+        "mock_ocr": mock_ocr,
     }

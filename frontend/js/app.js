@@ -67,7 +67,9 @@ function contextLoadedMessage(session) {
   if (!session?.context_loaded) return "";
   const label = scenariosById[session.scenario_id]?.context_upload?.label_zh || "材料";
   const preview = session.context_preview ? `（${session.context_preview}）` : "";
-  return `已加载${label}：${session.context_filename}${preview}`;
+  const method =
+    session.extraction_method === "ocr" ? " · OCR 识别" : "";
+  return `已加载${label}：${session.context_filename}${method}${preview}`;
 }
 
 function isRealtimeMode(state) {
@@ -95,7 +97,10 @@ async function initHealth() {
     const ttsPart = data.tts_configured
       ? `TTS:CosyVoice (${data.tts_voice || "longanyang"})`
       : "TTS:浏览器朗读";
-    el.textContent = `服务正常 · ${asrPart} · ${llmPart} · ${ttsPart}`;
+    const ocrPart = data.ocr_configured
+      ? `OCR:通义 (${data.ocr_model || "qwen-vl-ocr"})`
+      : "OCR:MOCK";
+    el.textContent = `服务正常 · ${asrPart} · ${llmPart} · ${ttsPart} · ${ocrPart}`;
     el.classList.add("ok");
   } catch (e) {
     el.textContent = `服务不可用：${e.message}`;

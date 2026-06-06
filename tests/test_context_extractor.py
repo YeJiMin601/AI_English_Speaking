@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -26,7 +27,37 @@ def test_extract_resume_txt():
     assert result["filename"] == "resume.txt"
     assert "Python" in result["excerpt"]
     assert result["preview"]
+    assert result["extraction_method"] == "text"
+    assert result["mock_ocr"] is False
     assert result["char_count"] <= context_extractor.MAX_CONTEXT_CHARS
+
+
+def test_extract_menu_image_uses_ocr_mock():
+    upload = _FakeUpload("menu.png", b"\x89PNG fake image bytes")
+    result = asyncio.run(context_extractor.extract_context_material("ordering", upload))
+    assert result["extraction_method"] == "ocr"
+    assert result["mock_ocr"] is True
+    assert "Salmon" in result["excerpt"] or "Soup" in result["excerpt"]
+
+
+def test_extract_pdf_without_text_layer_falls_back_to_ocr():
+    minimal_pdf = (
+        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+        b"3 0 obj<</Type/Page/MediaBox[0 0 200 200]/Parent 2 0 R>>endobj\n"
+        b"xref\n0 4\n0000000000 65535 f \n"
+        b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n0\n%%EOF"
+    )
+    upload = _FakeUpload("scan.pdf", minimal_pdf)
+
+    with patch(
+        "backend.app.services.context_extractor._ocr_pdf_pages",
+        new=AsyncMock(return_value=("Grilled Salmon $18\nCaesar Salad $8", True)),
+    ):
+        result = asyncio.run(context_extractor.extract_context_material("ordering", upload))
+
+    assert result["extraction_method"] == "ocr"
+    assert "Salmon" in result["excerpt"]
 
 
 def test_extract_rejects_unknown_scenario():

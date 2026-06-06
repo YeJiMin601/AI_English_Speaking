@@ -53,6 +53,7 @@ def test_session_start_with_resume_upload():
     assert data["variant_id"].startswith("upload_")
     assert data["variant_label"]
     assert data["opening_reply"]
+    assert data["extraction_method"] == "text"
 
 
 def test_session_start_meeting_upload_derives_academic_scene():

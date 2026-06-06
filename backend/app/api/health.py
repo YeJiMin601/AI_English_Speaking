@@ -4,6 +4,7 @@ from backend.app.config import (
     asr_is_configured,
     get_settings,
     llm_is_configured,
+    ocr_is_configured,
     resolved_asr_provider,
     tts_is_configured,
 )
@@ -26,5 +27,7 @@ def health(request: Request) -> dict:
         "tts_configured": tts_is_configured(),
         "tts_model": settings.tts_model if tts_is_configured() else None,
         "tts_voice": settings.tts_voice if tts_is_configured() else None,
+        "ocr_configured": ocr_is_configured(),
+        "ocr_model": settings.ocr_model if ocr_is_configured() else None,
         "message": "AI English Speaking Coach is running.",
     }

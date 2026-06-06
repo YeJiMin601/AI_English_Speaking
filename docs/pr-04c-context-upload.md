@@ -14,7 +14,7 @@
 - LLM system prompt 注入材料摘要（最多约 3500 字）
 - 情景卡片 / 对话框显示材料加载状态
 
-PPT/PPTX 解析留待 PR-04c-c；菜单图片 OCR 留待 PR-04c-b。
+扫描版 PDF / 图片 OCR 解析见 **PR-04d**；PPT/PPTX 解析留待 PR-04e。
 
 ## PR-04c-b：材料顶替随机子情景（本改动）
 

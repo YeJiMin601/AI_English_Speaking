@@ -166,6 +166,7 @@ async def start_session(request: Request) -> SessionStartResponse:
         context_type=(context_material or {}).get("context_type", ""),
         context_filename=(context_material or {}).get("filename", ""),
         context_preview=(context_material or {}).get("preview", ""),
+        extraction_method=(context_material or {}).get("extraction_method", ""),
     )
 
 

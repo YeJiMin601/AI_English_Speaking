@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     tts_model: str = "cosyvoice-v3-flash"
     tts_voice: str = "longanyang"
 
+    ocr_api_key: str = ""
+    ocr_model: str = "qwen-vl-ocr-2025-11-20"
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -60,3 +63,17 @@ def tts_is_configured() -> bool:
 
 def _tts_key(settings: Settings) -> str:
     return (settings.tts_api_key or settings.llm_api_key or settings.asr_api_key or "").strip()
+
+
+def ocr_is_configured() -> bool:
+    settings = get_settings()
+    return bool(_ocr_key(settings)) and not settings.mock_mode
+
+
+def _ocr_key(settings: Settings) -> str:
+    return (
+        settings.ocr_api_key
+        or settings.llm_api_key
+        or settings.asr_api_key
+        or ""
+    ).strip()
