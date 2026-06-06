@@ -3,6 +3,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class ContextUploadInfo(BaseModel):
+    enabled: bool = True
+    context_type: str = ""
+    label_zh: str = ""
+    hint_zh: str = ""
+    accept: str = ".txt,.md,.pdf"
+
+
 class Scenario(BaseModel):
     id: str
     name: str
@@ -12,6 +20,7 @@ class Scenario(BaseModel):
     opening_preview: str = Field(
         description="Short preview of the scenario opening line.",
     )
+    context_upload: ContextUploadInfo | None = None
 
 
 PracticeMode = Literal["turn", "realtime"]
@@ -45,6 +54,10 @@ class SessionStartResponse(BaseModel):
     mock_opening: bool = False
     opening_audio_base64: str = ""
     opening_audio_mime: str = "audio/mpeg"
+    context_loaded: bool = False
+    context_type: str = ""
+    context_filename: str = ""
+    context_preview: str = ""
 
 
 class TranscriptTurn(BaseModel):

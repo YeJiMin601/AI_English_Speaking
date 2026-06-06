@@ -2,6 +2,7 @@ import io
 
 from fastapi.testclient import TestClient
 
+from tests.helpers import post_start_session
 from backend.app.main import app
 
 client = TestClient(app)
@@ -10,7 +11,7 @@ FAKE_AUDIO = b"0" * 500
 
 
 def _start_session(scenario_id: str = "interview") -> str:
-    res = client.post("/api/session/start", json={"scenario_id": scenario_id})
+    res = post_start_session(client, scenario_id)
     assert res.status_code == 200
     return res.json()["session_id"]
 

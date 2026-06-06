@@ -1,6 +1,7 @@
 let selectedScenarioId = null;
 let scenariosById = {};
 let scenarioState = {};
+let scenarioContextFiles = {};
 let isRecording = false;
 let recordingBound = false;
 let recordingScenarioId = null;
@@ -26,6 +27,47 @@ function createScenarioState() {
 
 function getSelectedMode() {
   return document.querySelector('input[name="practice-mode"]:checked')?.value || "turn";
+}
+
+function updateContextUploadUI(scenarioId) {
+  const section = document.getElementById("section-context");
+  const hintEl = document.getElementById("context-hint");
+  const fileInput = document.getElementById("context-file");
+  const fileNameEl = document.getElementById("context-file-name");
+  const clearBtn = document.getElementById("btn-clear-context");
+  const scenario = scenariosById[scenarioId];
+  const upload = scenario?.context_upload;
+
+  if (!section || !hintEl || !fileInput || !fileNameEl || !clearBtn) return;
+
+  if (!upload?.enabled) {
+    section.classList.add("hidden");
+    fileInput.value = "";
+    fileNameEl.textContent = "未选择文件";
+    clearBtn.classList.add("hidden");
+    return;
+  }
+
+  section.classList.remove("hidden");
+  hintEl.textContent = `上传${upload.label_zh}（${upload.accept}）：${upload.hint_zh}`;
+  fileInput.accept = upload.accept || ".txt,.md,.pdf";
+
+  const saved = scenarioContextFiles[scenarioId];
+  if (saved) {
+    fileNameEl.textContent = saved.name;
+    clearBtn.classList.remove("hidden");
+  } else {
+    fileInput.value = "";
+    fileNameEl.textContent = "未选择文件";
+    clearBtn.classList.add("hidden");
+  }
+}
+
+function contextLoadedMessage(session) {
+  if (!session?.context_loaded) return "";
+  const label = scenariosById[session.scenario_id]?.context_upload?.label_zh || "材料";
+  const preview = session.context_preview ? `（${session.context_preview}）` : "";
+  return `已加载${label}：${session.context_filename}${preview}`;
 }
 
 function isRealtimeMode(state) {
@@ -269,6 +311,7 @@ async function loadScenarios() {
         document.querySelectorAll(".scenario-item").forEach((n) => n.classList.remove("selected"));
         label.classList.add("selected");
         document.getElementById("btn-start").disabled = false;
+        updateContextUploadUI(s.id);
         switchScenarioPanel(s.id);
       });
       container.appendChild(label);
@@ -518,7 +561,8 @@ async function startPractice() {
   }
 
   try {
-    const session = await API.startSession(scenarioId, mode);
+    const contextFile = scenarioContextFiles[scenarioId] || null;
+    const session = await API.startSession(scenarioId, mode, contextFile);
     state.sessionId = session.session_id;
     state.sessionMeta = session;
     state.mode = session.mode || mode;
@@ -538,6 +582,14 @@ async function startPractice() {
       await beginRealtimeListening(scenarioId);
     } else {
       appendAssistantBubble(scenarioId, session.role_label, session.opening_reply);
+      if (session.scene_description && session.context_loaded) {
+        appendBubble(scenarioId, "system", session.scene_description);
+      } else {
+        const contextMsg = contextLoadedMessage(session);
+        if (contextMsg) {
+          appendBubble(scenarioId, "system", contextMsg);
+        }
+      }
       appendBubble(
         scenarioId,
         "system",
@@ -864,6 +916,29 @@ AssistantTTS.setOnStateChange(() => {
     updatePanelControls(selectedScenarioId);
   }
 });
+
+const contextFileInput = document.getElementById("context-file");
+if (contextFileInput) {
+  contextFileInput.addEventListener("change", () => {
+    if (!selectedScenarioId) return;
+    const file = contextFileInput.files?.[0];
+    if (file) {
+      scenarioContextFiles[selectedScenarioId] = file;
+    } else {
+      delete scenarioContextFiles[selectedScenarioId];
+    }
+    updateContextUploadUI(selectedScenarioId);
+  });
+}
+
+const btnClearContext = document.getElementById("btn-clear-context");
+if (btnClearContext) {
+  btnClearContext.addEventListener("click", () => {
+    if (!selectedScenarioId) return;
+    delete scenarioContextFiles[selectedScenarioId];
+    updateContextUploadUI(selectedScenarioId);
+  });
+}
 
 initHealth();
 loadScenarios();

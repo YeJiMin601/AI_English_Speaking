@@ -58,15 +58,42 @@ def _scene_context_block(scene_context: dict | None) -> str:
     return "\n".join(parts)
 
 
+def _load_context_hint(context_type: str) -> str:
+    path = PROMPTS_DIR / f"context_{context_type}.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def _context_material_block(context_material: dict | None) -> str:
+    if not context_material:
+        return ""
+    excerpt = (context_material.get("excerpt") or "").strip()
+    if not excerpt:
+        return ""
+    context_type = context_material.get("context_type") or ""
+    hint = _load_context_hint(context_type)
+    label = context_material.get("prompt_label") or hint
+    parts: list[str] = []
+    if label:
+        parts.append(label)
+    if hint and hint != label:
+        parts.append(hint)
+    parts.append(f"--- Uploaded material ({context_material.get('filename', 'file')}) ---")
+    parts.append(excerpt)
+    return "\n".join(parts)
+
+
 def _build_messages(
     scenario_id: str,
     history: list[dict],
     scene_context: dict | None = None,
+    context_material: dict | None = None,
 ) -> list[dict]:
     system_prompt = _load_system_prompt(scenario_id)
-    context_block = _scene_context_block(scene_context)
-    if context_block:
-        system_prompt = f"{system_prompt}\n\n{context_block}"
+    for block in (_scene_context_block(scene_context), _context_material_block(context_material)):
+        if block:
+            system_prompt = f"{system_prompt}\n\n{block}"
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
     for item in history:
         role = item.get("role")
@@ -86,6 +113,7 @@ async def reply_in_scenario(
     scenario_id: str,
     history: list[dict],
     scene_context: dict | None = None,
+    context_material: dict | None = None,
 ) -> tuple[str, bool]:
     """
     Generate assistant reply for the scenario.
@@ -102,7 +130,12 @@ async def reply_in_scenario(
 
     payload = {
         "model": model,
-        "messages": _build_messages(scenario_id, history, scene_context),
+        "messages": _build_messages(
+            scenario_id,
+            history,
+            scene_context,
+            context_material,
+        ),
         "temperature": 0.5,
         "max_tokens": 100,
     }

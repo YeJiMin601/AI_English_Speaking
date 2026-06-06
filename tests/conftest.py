@@ -1,6 +1,8 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from backend.app.config import get_settings
+from backend.app.main import app
 
 
 @pytest.fixture(autouse=True)
@@ -11,3 +13,8 @@ def _force_mock_asr_for_tests(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(app)

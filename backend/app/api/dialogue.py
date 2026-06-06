@@ -68,6 +68,7 @@ async def post_dialogue(
             record.scenario_id,
             history,
             scene_context=record.scene_context,
+            context_material=record.context_material,
         )
     except httpx.HTTPStatusError as exc:
         err_text = exc.response.text[:400] if exc.response is not None else str(exc)

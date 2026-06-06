@@ -1,9 +1,23 @@
 from fastapi import APIRouter
 
+from backend.app.core.context_types import get_context_spec
 from backend.app.core.scenario_catalog import list_scenarios
-from backend.app.models.schemas import Scenario
+from backend.app.models.schemas import ContextUploadInfo, Scenario
 
 router = APIRouter(prefix="/scenarios", tags=["scenarios"])
+
+
+def _context_upload_for(scenario_id: str) -> ContextUploadInfo | None:
+    spec = get_context_spec(scenario_id)
+    if spec is None:
+        return None
+    return ContextUploadInfo(
+        enabled=True,
+        context_type=spec.context_type,
+        label_zh=spec.label_zh,
+        hint_zh=spec.hint_zh,
+        accept=",".join(spec.accept_extensions),
+    )
 
 
 @router.get("", response_model=list[Scenario])
@@ -16,6 +30,7 @@ def list_scenario_api() -> list[Scenario]:
             role_label=s.role_label,
             theme=s.theme,
             opening_preview=s.opening_reply[:80] + ("…" if len(s.opening_reply) > 80 else ""),
+            context_upload=_context_upload_for(s.id),
         )
         for s in list_scenarios()
     ]

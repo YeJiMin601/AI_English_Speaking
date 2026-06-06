@@ -12,6 +12,7 @@ class SessionRecord:
     scenario_id: str
     mode: str = "turn"
     scene_context: dict | None = None
+    context_material: dict | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: datetime | None = None
     messages: list[dict] = field(default_factory=list)
@@ -35,6 +36,13 @@ class SessionStore:
         if record is None:
             return False
         record.scene_context = scene_context
+        return True
+
+    def set_context_material(self, session_id: str, context_material: dict) -> bool:
+        record = self._sessions.get(session_id)
+        if record is None:
+            return False
+        record.context_material = context_material
         return True
 
     def end(self, session_id: str) -> bool:
