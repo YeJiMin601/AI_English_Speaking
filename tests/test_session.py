@@ -49,7 +49,7 @@ def test_session_start_with_resume_upload():
     assert data["context_filename"] == "resume.txt"
     assert "Python" in data["context_preview"]
     assert data["scene_description"]
-    assert "简历" in data["scene_description"]
+    assert "Loaded Resume" in data["scene_description"]
     assert data["variant_id"].startswith("upload_")
     assert data["variant_label"]
     assert data["opening_reply"]
@@ -69,7 +69,30 @@ def test_session_start_custom_scenario():
     assert data["variant_id"] == "custom_user"
     assert data["opening_reply"]
     assert data["scene_description"]
-    assert "你的描述" in data["scene_description"]
+    assert "Your description:" in data["scene_description"]
+
+
+def test_session_start_custom_with_reference_upload():
+    excerpt = b"Flight BA117 to New York departs from Gate 42 at 14:30."
+    res = post_start_session(
+        client,
+        "custom",
+        mode="turn",
+        custom_description="我在机场问讯处询问去纽约的登机口。",
+        context_bytes=excerpt,
+        context_filename="gate_info.txt",
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["scenario_id"] == "custom"
+    assert data["variant_id"] == "custom_user"
+    assert data["context_loaded"] is True
+    assert data["context_type"] == "reference"
+    assert data["context_filename"] == "gate_info.txt"
+    assert "Gate 42" in data["context_preview"]
+    assert data["extraction_method"] == "text"
+    assert "Loaded Reference material" in data["scene_description"]
+    assert "Your description:" in data["scene_description"]
 
 
 def test_session_start_custom_requires_description():
@@ -94,7 +117,7 @@ def test_session_start_meeting_upload_derives_academic_scene():
     assert res.status_code == 200
     data = res.json()
     assert data["variant_id"] == "upload_academic_seminar"
-    assert "学术" in data["variant_label_zh"]
+    assert "Graduate Research" in data["variant_label"]
     assert data["scene_description"]
 
 
@@ -116,7 +139,7 @@ def test_session_start_realtime_mode(monkeypatch: pytest.MonkeyPatch):
     assert data["variant_id"] == "italian"
     assert data["variant_label"] == "Bella Pasta Trattoria"
     assert data["scene_description"]
-    assert "意大利" in data["scene_description"]
+    assert "Bella Pasta" in data["scene_description"]
     assert data["opening_reply"]
     assert "Bella Pasta" not in data["opening_reply"]
     assert data["mock_opening"] is True

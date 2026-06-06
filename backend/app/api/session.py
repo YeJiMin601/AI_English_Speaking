@@ -50,12 +50,16 @@ def _append_context_to_scene_description(
 ) -> str:
     if not context_material:
         return scene_description
-    label = context_material.get("label_zh") or "材料"
+    label = (
+        context_material.get("label_en")
+        or context_material.get("label")
+        or "Material"
+    )
     filename = context_material.get("filename") or ""
     preview = context_material.get("preview") or ""
-    line = f"已加载{label}：{filename}"
+    line = f"Loaded {label}: {filename}"
     if preview:
-        line += f"（{preview}）"
+        line += f" ({preview})"
     if scene_description:
         return f"{scene_description}\n{line}"
     return line
@@ -120,7 +124,7 @@ async def start_session(request: Request) -> SessionStartResponse:
     record = session_store.create(scenario_id=scenario.id, mode=session_mode)
 
     context_material: dict | None = None
-    if payload.scenario_id != "custom" and payload.context_file is not None and payload.context_file.filename:
+    if payload.context_file is not None and payload.context_file.filename:
         context_material = await context_extractor.extract_context_material(
             scenario.id,
             payload.context_file,
@@ -150,17 +154,22 @@ async def start_session(request: Request) -> SessionStartResponse:
                 payload.custom_scene_description,
                 ai_role=payload.custom_ai_role,
                 user_role=payload.custom_user_role,
+                context_material=context_material,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+        scene_description = _append_context_to_scene_description(
+            scene_context.get("scene_description") or scene_context.get("scene_description_zh", ""),
+            context_material,
+        )
+        scene_context["scene_description"] = scene_description
         session_store.set_scene_context(record.session_id, scene_context)
         opening_reply = scene_context["opening_reply"]
         variant_id = scene_context["variant_id"]
         variant_label = scene_context["variant_label_en"]
         variant_label_zh = scene_context["variant_label_zh"]
-        scene_hint = scene_context["scene_hint_zh"]
-        scene_description = scene_context["scene_description_zh"]
+        scene_hint = scene_context.get("scene_hint") or scene_context.get("scene_hint_zh", "")
         practice_hint = scene_context.get("practice_hint") or practice_hint
         role_label = scene_context.get("role_label") or role_label
         if session_mode == "realtime":
@@ -183,16 +192,16 @@ async def start_session(request: Request) -> SessionStartResponse:
                 derived_from_upload=derived_from_upload,
             )
             scene_description = _append_context_to_scene_description(
-                scene_context["scene_description_zh"],
+                scene_context.get("scene_description") or scene_context.get("scene_description_zh", ""),
                 context_material,
             )
-            scene_context["scene_description_zh"] = scene_description
+            scene_context["scene_description"] = scene_description
             session_store.set_scene_context(record.session_id, scene_context)
             opening_reply = scene_context["opening_reply"]
             variant_id = scene_context["variant_id"]
             variant_label = scene_context["variant_label_en"]
             variant_label_zh = scene_context["variant_label_zh"]
-            scene_hint = scene_context["scene_hint_zh"]
+            scene_hint = scene_context.get("scene_hint") or scene_context.get("scene_hint_zh", "")
             if session_mode == "realtime":
                 opening_audio_base64, opening_audio_mime = await _maybe_synthesize_opening(
                     opening_reply

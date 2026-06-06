@@ -76,7 +76,7 @@ function updateContextUploadUI(scenarioId) {
 
   if (!section || !hintEl || !fileInput || !fileNameEl || !clearBtn) return;
 
-  if (!upload?.enabled || isCustomScenario(scenarioId)) {
+  if (!upload?.enabled) {
     section.classList.add("hidden");
     fileInput.value = "";
     fileNameEl.textContent = "No file selected";
@@ -606,7 +606,7 @@ async function startPractice() {
   }
 
   try {
-    const contextFile = isCustomScenario(scenarioId) ? null : scenarioContextFiles[scenarioId] || null;
+    const contextFile = scenarioContextFiles[scenarioId] || null;
     const customOptions = isCustomScenario(scenarioId)
       ? {
           description: document.getElementById("custom-scene-description")?.value.trim() || "",

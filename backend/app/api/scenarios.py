@@ -30,7 +30,7 @@ def list_scenario_api() -> list[Scenario]:
             role_label=s.role_label,
             theme=s.theme,
             opening_preview=s.opening_reply[:80] + ("…" if len(s.opening_reply) > 80 else ""),
-            context_upload=_context_upload_for(s.id) if s.id != "custom" else None,
+            context_upload=_context_upload_for(s.id),
             is_custom=s.id == "custom",
         )
         for s in list_scenarios()

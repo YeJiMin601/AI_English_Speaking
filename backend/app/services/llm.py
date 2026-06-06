@@ -53,12 +53,12 @@ def _scene_context_block(scene_context: dict | None) -> str:
         return ""
     label = scene_context.get("variant_label_en") or ""
     setting = scene_context.get("setting") or ""
-    hint = scene_context.get("scene_hint_zh") or ""
+    hint = scene_context.get("scene_hint") or scene_context.get("scene_hint_zh") or ""
     parts = [f"Current sub-setting: {label}."]
     if setting:
         parts.append(f"Details: {setting}")
     if hint:
-        parts.append(f"Learner context (zh): {hint}")
+        parts.append(f"Learner tip: {hint}")
     parts.append("Stay in this setting for the whole session.")
     return "\n".join(parts)
 

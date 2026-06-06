@@ -38,6 +38,14 @@ SCENARIO_CONTEXT_SPECS: dict[str, ScenarioContextSpec] = {
         hint_en="TXT, PDF, or screenshots; scanned files use OCR automatically.",
         accept_extensions=(".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"),
     ),
+    "custom": ScenarioContextSpec(
+        context_type="reference",
+        label_zh="参考资料",
+        hint_zh="可选上传任意参考资料；扫描版 PDF 将自动 OCR。",
+        label_en="Reference material",
+        hint_en="Optional reference file to ground the scene; scanned PDFs use OCR.",
+        accept_extensions=(".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"),
+    ),
 }
 
 

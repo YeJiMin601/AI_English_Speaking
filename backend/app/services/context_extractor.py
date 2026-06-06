@@ -137,6 +137,12 @@ def _prompt_label(spec: ScenarioContextSpec) -> str:
             "Use the restaurant menu below. Guide ordering using actual item names "
             "and prices when available. Do not invent dishes not on the menu."
         )
+    if spec.context_type == "reference":
+        return (
+            "Use the reference material below alongside the learner's scene description. "
+            "Ground the conversation in real details from the document. "
+            "Do not invent facts not in the material."
+        )
     return (
         "Use the meeting materials below. Ask status questions and discuss topics "
         "that appear in the slides/document. Stay aligned with the material."
@@ -191,6 +197,7 @@ async def extract_context_material(
     return {
         "context_type": spec.context_type,
         "label_zh": spec.label_zh,
+        "label_en": spec.label_en,
         "filename": filename,
         "char_count": len(excerpt),
         "preview": _preview(excerpt),

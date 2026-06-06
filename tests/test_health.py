@@ -21,3 +21,7 @@ def test_scenarios():
     custom = next((s for s in scenarios if s["id"] == "custom"), None)
     assert custom is not None
     assert custom["is_custom"] is True
+    assert custom["context_upload"] is not None
+    assert custom["context_upload"]["enabled"] is True
+    assert custom["context_upload"]["context_type"] == "reference"
+    assert custom["context_upload"]["label"] == "Reference material"
