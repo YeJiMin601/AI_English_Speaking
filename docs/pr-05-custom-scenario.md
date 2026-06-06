@@ -87,6 +87,7 @@
 PR-04d  OCR 解析
 PR-05   自定义场景（描述）          ← 本文档
 PR-05b  自定义场景 + 可选资料上传（见 `pr-05b-custom-scenario-upload.md`）
-PR-05c  模板 / 历史保存（可选）
+PR-05c  附件内容右侧参考面板（见 `pr-05c-context-material-panel.md`）
+PR-05d  模板 / 历史保存（可选）
 PR-04e  PPTX 解析（独立）
 ```

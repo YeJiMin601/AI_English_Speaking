@@ -33,6 +33,8 @@ def test_session_start_interview_opening():
     assert data["mode"] == "turn"
     assert "introduce yourself" in data["opening_reply"].lower()
     assert data["context_loaded"] is False
+    assert data["context_excerpt"] == ""
+    assert data["context_char_count"] == 0
 
 
 def test_session_start_with_resume_upload():
@@ -54,6 +56,8 @@ def test_session_start_with_resume_upload():
     assert data["variant_label"]
     assert data["opening_reply"]
     assert data["extraction_method"] == "text"
+    assert "Python" in data["context_excerpt"]
+    assert data["context_char_count"] > 0
 
 
 def test_session_start_custom_scenario():
@@ -91,6 +95,8 @@ def test_session_start_custom_with_reference_upload():
     assert data["context_filename"] == "gate_info.txt"
     assert "Gate 42" in data["context_preview"]
     assert data["extraction_method"] == "text"
+    assert "Gate 42" in data["context_excerpt"]
+    assert data["context_char_count"] > 0
     assert "Loaded Reference material" in data["scene_description"]
     assert "Your description:" in data["scene_description"]
 

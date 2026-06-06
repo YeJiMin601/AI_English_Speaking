@@ -78,5 +78,6 @@ POST /api/session/start  scenario_id=custom
 ```text
 PR-05   自定义场景（描述）
 PR-05b  自定义场景 + 可选资料    ← 本文档
-PR-05c  模板 / 历史保存（可选）
+PR-05c  附件内容右侧参考面板（见 `pr-05c-context-material-panel.md`）
+PR-05d  模板 / 历史保存（可选）
 ```

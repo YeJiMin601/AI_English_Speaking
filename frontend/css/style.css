@@ -46,10 +46,129 @@ body {
   color: var(--ok);
 }
 
-.main {
+.app-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 1.25rem;
   max-width: 720px;
   margin: 0 auto;
   padding: 1rem 1.25rem 2rem;
+}
+
+body.has-context-panel .app-layout {
+  max-width: min(1480px, 96vw);
+  align-items: stretch;
+}
+
+.main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 720px;
+  width: 100%;
+}
+
+body.has-context-panel .main {
+  max-width: none;
+  flex: 1 1 0;
+}
+
+.context-panel {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  position: sticky;
+  top: 1rem;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+
+.context-panel-inner {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: calc(100vh - 10rem);
+}
+
+.context-panel-inner h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.context-panel-filename {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.context-panel-meta {
+  margin: 0 0 0.5rem;
+}
+
+.context-panel-viewport {
+  flex: 1 1 auto;
+  min-height: calc(100vh - 14rem);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow: auto;
+}
+
+.context-panel-body {
+  margin: 0;
+  padding: 0.75rem;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.context-panel-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  padding: 0.5rem;
+}
+
+.context-panel-embed {
+  display: block;
+  width: 100%;
+  min-height: calc(100vh - 15rem);
+  height: 100%;
+  border: 0;
+}
+
+@media (max-width: 1100px) {
+  body.has-context-panel .app-layout {
+    flex-direction: column;
+    max-width: 720px;
+  }
+
+  body.has-context-panel .main {
+    max-width: none;
+  }
+
+  .context-panel {
+    position: static;
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .context-panel-inner {
+    min-height: 0;
+  }
+
+  .context-panel-viewport {
+    min-height: 50vh;
+  }
+
+  .context-panel-embed {
+    min-height: 48vh;
+  }
 }
 
 .card {

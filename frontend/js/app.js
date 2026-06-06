@@ -2,6 +2,7 @@ let selectedScenarioId = null;
 let scenariosById = {};
 let scenarioState = {};
 let scenarioContextFiles = {};
+let scenarioContextPreviewUrls = {};
 let isRecording = false;
 let recordingBound = false;
 let recordingScenarioId = null;
@@ -106,6 +107,115 @@ function contextLoadedMessage(session) {
   const method =
     session.extraction_method === "ocr" ? " · OCR" : "";
   return `Loaded ${label}: ${session.context_filename}${method}${preview}`;
+}
+
+function contextMaterialLabel(scenarioId) {
+  return scenariosById[scenarioId]?.context_upload?.label || "Reference material";
+}
+
+function formatFileSize(bytes) {
+  if (!bytes) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function contextFileKind(file) {
+  const name = (file?.name || "").toLowerCase();
+  if (/\.(png|jpe?g|webp)$/i.test(name)) return "image";
+  if (/\.pdf$/i.test(name)) return "pdf";
+  if (/\.(txt|md)$/i.test(name)) return "text";
+  return "unknown";
+}
+
+function revokeContextPreviewUrl(scenarioId) {
+  const url = scenarioContextPreviewUrls[scenarioId];
+  if (!url) return;
+  URL.revokeObjectURL(url);
+  delete scenarioContextPreviewUrls[scenarioId];
+}
+
+function hideContextPanelViews(panel) {
+  panel.querySelector(".context-panel-body")?.classList.add("hidden");
+  const img = panel.querySelector(".context-panel-image");
+  const embed = panel.querySelector(".context-panel-embed");
+  if (img) {
+    img.classList.add("hidden");
+    img.removeAttribute("src");
+  }
+  if (embed) {
+    embed.classList.add("hidden");
+    embed.removeAttribute("src");
+  }
+}
+
+function hideContextPanel() {
+  const panel = document.getElementById("context-panel");
+  if (!panel) return;
+  panel.classList.add("hidden");
+  document.body.classList.remove("has-context-panel");
+  hideContextPanelViews(panel);
+}
+
+async function showContextFilePreview(scenarioId, file) {
+  const panel = document.getElementById("context-panel");
+  if (!panel || !file) {
+    hideContextPanel();
+    return;
+  }
+
+  revokeContextPreviewUrl(scenarioId);
+  hideContextPanelViews(panel);
+
+  const titleEl = panel.querySelector(".context-panel-title");
+  const filenameEl = panel.querySelector(".context-panel-filename");
+  const metaEl = panel.querySelector(".context-panel-meta");
+  const bodyEl = panel.querySelector(".context-panel-body");
+  const imgEl = panel.querySelector(".context-panel-image");
+  const embedEl = panel.querySelector(".context-panel-embed");
+  const kind = contextFileKind(file);
+
+  if (titleEl) titleEl.textContent = contextMaterialLabel(scenarioId);
+  if (filenameEl) filenameEl.textContent = file.name;
+  if (metaEl) metaEl.textContent = `Original upload · ${formatFileSize(file.size)}`;
+
+  try {
+    if (kind === "text" && bodyEl) {
+      bodyEl.textContent = await file.text();
+      bodyEl.classList.remove("hidden");
+    } else if (kind === "image" && imgEl) {
+      const url = URL.createObjectURL(file);
+      scenarioContextPreviewUrls[scenarioId] = url;
+      imgEl.src = url;
+      imgEl.classList.remove("hidden");
+    } else if (kind === "pdf" && embedEl) {
+      const url = URL.createObjectURL(file);
+      scenarioContextPreviewUrls[scenarioId] = url;
+      embedEl.src = url;
+      embedEl.classList.remove("hidden");
+    } else if (bodyEl) {
+      bodyEl.textContent = "Preview is not available for this file type in the browser.";
+      bodyEl.classList.remove("hidden");
+    }
+  } catch (e) {
+    if (bodyEl) {
+      bodyEl.textContent = `Could not read file: ${e.message}`;
+      bodyEl.classList.remove("hidden");
+    }
+  }
+
+  document.body.classList.add("has-context-panel");
+  panel.classList.remove("hidden");
+}
+
+function updateContextPanelForScenario(scenarioId) {
+  const file = scenarioContextFiles[scenarioId];
+  if (file) {
+    void showContextFilePreview(scenarioId, file);
+  } else {
+    revokeContextPreviewUrl(scenarioId);
+    hideContextPanel();
+  }
 }
 
 function isRealtimeMode(state) {
@@ -356,6 +466,7 @@ async function loadScenarios() {
         label.classList.add("selected");
         updateCustomScenarioUI(s.id);
         updateContextUploadUI(s.id);
+        updateContextPanelForScenario(s.id);
         updateStartButtonState();
         switchScenarioPanel(s.id);
       });
@@ -556,6 +667,7 @@ function switchScenarioPanel(scenarioId) {
   }
 
   updatePanelControls(scenarioId);
+  updateContextPanelForScenario(scenarioId);
 
   const btnStart = document.getElementById("btn-start");
   if (state?.ended) {
@@ -990,6 +1102,7 @@ if (contextFileInput) {
       delete scenarioContextFiles[selectedScenarioId];
     }
     updateContextUploadUI(selectedScenarioId);
+    updateContextPanelForScenario(selectedScenarioId);
   });
 }
 
@@ -999,6 +1112,7 @@ if (btnClearContext) {
     if (!selectedScenarioId) return;
     delete scenarioContextFiles[selectedScenarioId];
     updateContextUploadUI(selectedScenarioId);
+    updateContextPanelForScenario(selectedScenarioId);
   });
 }
 
