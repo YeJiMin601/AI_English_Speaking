@@ -8,59 +8,59 @@ from backend.app.core.scenario_catalog import ScenarioConfig
 from backend.app.core.scenario_variants import ScenarioVariant
 from backend.app.services.llm import QWEN_CHAT_BASE, _effective_llm_key
 
-# Spoken lines only — no venue/setting exposition (environment goes in scene_description_zh).
+# Spoken lines only — no venue/setting exposition (environment goes in scene_description).
 MOCK_OPENINGS: dict[tuple[str, str], tuple[str, str]] = {
     ("ordering", "cafe"): (
         "Hi! What would you like to have today?",
-        "礼貌点餐，可询问推荐或大小杯。",
+        "Order politely; ask about sizes or recommendations.",
     ),
     ("ordering", "cantonese"): (
         "Good evening! Are you ready to order, or would you like to see the menu first?",
-        "可点茶点或正餐，询问招牌菜。",
+        "Try dim sum or a main course; ask about house specials.",
     ),
     ("ordering", "italian"): (
         "Hello! Would you like to start with drinks, or are you ready to order?",
-        "可询问意面、披萨或今日推荐。",
+        "Ask about pasta, pizza, or today's specials.",
     ),
     ("ordering", "steakhouse"): (
         "Good evening! How would you like your steak cooked this evening?",
-        "可询问熟度、配菜和酱汁。",
+        "Ask about doneness, sides, and sauces.",
     ),
     ("ordering", "sushi"): (
         "Welcome! Would you like the chef's selection or to order piece by piece?",
-        "可点套餐或单点寿司。",
+        "Order a set menu or individual pieces.",
     ),
     ("interview", "tech_startup"): (
         "Thanks for joining us today. Could you briefly introduce yourself?",
-        "结合技术项目经历回答。",
+        "Use examples from your technical projects.",
     ),
     ("interview", "finance"): (
         "Hello. What attracted you to this role, and why our company?",
-        "突出分析与团队合作经历。",
+        "Highlight analysis and teamwork experience.",
     ),
     ("interview", "retail"): (
         "Thanks for coming in. Tell me about a time you solved a customer problem.",
-        "用具体例子说明你的处理方式。",
+        "Give a concrete example of how you handled it.",
     ),
     ("interview", "remote_first"): (
         "Hi! How do you stay focused and communicate when working remotely?",
-        "谈谈远程协作习惯与自驱力。",
+        "Talk about remote collaboration habits and self-direction.",
     ),
     ("meeting", "sprint_review"): (
         "Morning. What did you finish this sprint, and what's still open?",
-        "简洁汇报完成项与阻塞。",
+        "Report done items and blockers clearly.",
     ),
     ("meeting", "client_sync"): (
         "Thanks for joining. What's the latest on your deliverables?",
-        "说明进度、风险与下一步。",
+        "Cover progress, risks, and next steps.",
     ),
     ("meeting", "incident_review"): (
         "Let's begin. What happened, and what was the root cause?",
-        "客观描述经过与改进计划。",
+        "Describe what happened and your improvement plan.",
     ),
     ("meeting", "planning"): (
         "Welcome. What are your top priorities for next quarter?",
-        "列出优先级与所需支持。",
+        "List priorities and support you need.",
     ),
 }
 
@@ -71,22 +71,22 @@ def _load_opening_prompt() -> str:
     path = PROJECT_ROOT / "backend" / "app" / "prompts" / "scene_opening.txt"
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
-    return "Generate opening_reply and scene_hint_zh as JSON."
+    return "Generate opening_reply and scene_hint as JSON."
 
 
 def compose_scene_description(
     variant: ScenarioVariant,
-    scene_hint_zh: str = "",
+    scene_hint: str = "",
     practice_hint: str = "",
 ) -> str:
-    lines = [
-        f"{variant.label_zh}（{variant.label_en}）",
-        variant.setting_zh,
-    ]
-    if scene_hint_zh and scene_hint_zh not in variant.setting_zh:
-        lines.append(scene_hint_zh)
+    setting_line = variant.setting or variant.setting_zh
+    lines = [variant.label_en]
+    if setting_line:
+        lines.append(setting_line)
+    if scene_hint and scene_hint not in setting_line:
+        lines.append(scene_hint)
     if practice_hint:
-        lines.append(f"练习提示：{practice_hint}")
+        lines.append(f"Practice tip: {practice_hint}")
     return "\n".join(lines)
 
 
@@ -100,12 +100,12 @@ def _mock_opening(
         (scenario.id, variant.id),
         (
             "Thanks for joining. Could you walk me through your background?",
-            "请结合上传材料中的经历用英语回答。",
+            "Answer in English using details from the uploaded material.",
         )
         if derived_from_upload
         else (
             "Hello! How can I help you today?",
-            "请用英语自然对话。",
+            "Speak naturally in English.",
         ),
     )
     return _build_scene_context(
@@ -121,13 +121,13 @@ def _build_scene_context(
     scenario: ScenarioConfig,
     variant: ScenarioVariant,
     opening_reply: str,
-    scene_hint_zh: str,
+    scene_hint: str,
     *,
     derived_from_upload: bool = False,
 ) -> dict:
-    scene_description_zh = compose_scene_description(
+    scene_description = compose_scene_description(
         variant,
-        scene_hint_zh=scene_hint_zh,
+        scene_hint=scene_hint,
         practice_hint=scenario.practice_hint,
     )
     return {
@@ -136,8 +136,8 @@ def _build_scene_context(
         "variant_label_zh": variant.label_zh,
         "setting": variant.setting,
         "setting_zh": variant.setting_zh,
-        "scene_hint_zh": scene_hint_zh,
-        "scene_description_zh": scene_description_zh,
+        "scene_hint": scene_hint,
+        "scene_description": scene_description,
         "opening_reply": opening_reply.strip(),
         "role_label": scenario.role_label,
         "derived_from_upload": derived_from_upload,
@@ -157,10 +157,10 @@ def _parse_opening_json(raw: str) -> dict[str, str]:
 
     data = json.loads(text)
     opening = (data.get("opening_reply") or "").strip()
-    hint = (data.get("scene_hint_zh") or "").strip()
+    hint = (data.get("scene_hint") or data.get("scene_hint_zh") or "").strip()
     if not opening:
         raise ValueError("opening_reply missing from LLM JSON")
-    return {"opening_reply": opening, "scene_hint_zh": hint}
+    return {"opening_reply": opening, "scene_hint": hint}
 
 
 async def generate_realtime_opening(
@@ -194,13 +194,13 @@ async def generate_realtime_opening(
     if derived_from_upload:
         user_prompt += (
             "\n\nThis sub-setting was derived from the learner's uploaded material. "
-            "Keep opening_reply and scene_hint_zh aligned with that specific setting."
+            "Keep opening_reply and scene_hint aligned with that specific setting."
         )
     elif context_material and context_material.get("excerpt"):
         user_prompt += (
-            f"\n\nUploaded {context_material.get('label_zh', 'material')} "
+            f"\n\nUploaded {context_material.get('label_en', 'material')} "
             f"({context_material.get('filename', 'file')}). "
-            "Reference it in scene_hint_zh and tailor opening_reply when natural.\n"
+            "Reference it in scene_hint and tailor opening_reply when natural.\n"
             f"{context_material['excerpt'][:1200]}"
         )
 
@@ -237,6 +237,6 @@ async def generate_realtime_opening(
         scenario,
         variant,
         parsed["opening_reply"],
-        parsed["scene_hint_zh"],
+        parsed["scene_hint"],
         derived_from_upload=derived_from_upload,
     ), False

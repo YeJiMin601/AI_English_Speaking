@@ -23,8 +23,8 @@ MOCK_AIRPORT = {
     "role_label": "Ground Staff",
     "user_role_hint": "Traveler",
     "opening_reply": "Hello! How can I help you today?",
-    "scene_hint_zh": "礼貌说明航班与目的地。",
-    "practice_hint": "用英语清晰说明你的航班与问题。",
+    "scene_hint": "State your flight and destination politely.",
+    "practice_hint": "Clearly explain your flight and question in English.",
 }
 
 MOCK_HOTEL = {
@@ -36,8 +36,8 @@ MOCK_HOTEL = {
     "role_label": "Receptionist",
     "user_role_hint": "Guest",
     "opening_reply": "Good evening! Do you have a reservation with us?",
-    "scene_hint_zh": "提供姓名与预订信息。",
-    "practice_hint": "自然完成入住对话。",
+    "scene_hint": "Give your name and reservation details.",
+    "practice_hint": "Complete the check-in conversation naturally.",
 }
 
 MOCK_GENERIC = {
@@ -49,8 +49,8 @@ MOCK_GENERIC = {
     "role_label": "Conversation Partner",
     "user_role_hint": "You",
     "opening_reply": "Hi! I'm ready when you are — what would you like to start with?",
-    "scene_hint_zh": "用英语自然开口。",
-    "practice_hint": "围绕你描述的情境用英语对话。",
+    "scene_hint": "Start speaking naturally in English.",
+    "practice_hint": "Stay in your described situation and speak in English.",
 }
 
 
@@ -96,7 +96,9 @@ def _parse_custom_scene_json(raw: str) -> dict[str, str]:
         "role_label": (data.get("role_label") or "Assistant").strip(),
         "user_role_hint": (data.get("user_role_hint") or "You").strip(),
         "opening_reply": opening,
-        "scene_hint_zh": (data.get("scene_hint_zh") or "").strip(),
+        "scene_hint": (
+            data.get("scene_hint") or data.get("scene_hint_zh") or ""
+        ).strip(),
         "practice_hint": (data.get("practice_hint") or "").strip(),
     }
 
@@ -113,7 +115,8 @@ def _mock_custom_scene(
         parsed = dict(MOCK_HOTEL)
     else:
         parsed = dict(MOCK_GENERIC)
-        parsed["setting_zh"] = f"自定义场景：{description[:120]}"
+        parsed["setting"] = parsed.get("setting") or f"Custom scene: {description[:120]}"
+        parsed["setting_zh"] = parsed["setting"]
     if ai_role.strip():
         parsed["role_label"] = ai_role.strip()
     if user_role.strip():
@@ -127,7 +130,7 @@ def _build_scene_context(
     user_description: str,
 ) -> dict:
     practice_hint = parsed.get("practice_hint") or scenario.practice_hint
-    scene_hint = parsed.get("scene_hint_zh") or ""
+    scene_hint = parsed.get("scene_hint") or ""
     from backend.app.core.scenario_variants import ScenarioVariant
 
     variant = ScenarioVariant(
@@ -137,14 +140,14 @@ def _build_scene_context(
         parsed.get("setting", user_description),
         parsed.get("setting_zh", user_description),
     )
-    scene_description_zh = compose_scene_description(
+    scene_description = compose_scene_description(
         variant,
-        scene_hint_zh=scene_hint,
+        scene_hint=scene_hint,
         practice_hint=practice_hint,
     )
-    user_line = f"你的描述：{user_description}"
-    if user_line not in scene_description_zh:
-        scene_description_zh = f"{user_line}\n{scene_description_zh}"
+    user_line = f"Your description: {user_description}"
+    if user_line not in scene_description:
+        scene_description = f"{user_line}\n{scene_description}"
 
     return {
         "variant_id": variant.id,
@@ -152,8 +155,8 @@ def _build_scene_context(
         "variant_label_zh": variant.label_zh,
         "setting": variant.setting,
         "setting_zh": variant.setting_zh,
-        "scene_hint_zh": scene_hint,
-        "scene_description_zh": scene_description_zh,
+        "scene_hint": scene_hint,
+        "scene_description": scene_description,
         "opening_reply": parsed["opening_reply"],
         "role_label": parsed.get("role_label") or scenario.role_label,
         "user_role_hint": parsed.get("user_role_hint") or "You",
@@ -168,6 +171,7 @@ async def generate_from_description(
     *,
     ai_role: str = "",
     user_role: str = "",
+    context_material: dict | None = None,
 ) -> tuple[dict, bool]:
     """
     Build scene_context for a custom scenario.
@@ -193,6 +197,13 @@ async def generate_from_description(
         user_prompt += f"\nAI should play: {ai_role.strip()}"
     if user_role.strip():
         user_prompt += f"\nLearner plays: {user_role.strip()}"
+    excerpt = (context_material or {}).get("excerpt") or ""
+    if excerpt.strip():
+        user_prompt += (
+            "\n\nOptional reference material "
+            "(use for specific facts; keep the learner's scene framing primary):\n"
+            f"{excerpt.strip()}\n"
+        )
 
     payload = {
         "model": model,

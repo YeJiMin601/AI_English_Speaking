@@ -30,7 +30,7 @@ def test_mock_opening_ordering_italian():
     assert ctx["variant_id"] == "italian"
     assert ctx["opening_reply"]
     assert "Bella Pasta" not in ctx["opening_reply"]
-    assert "意大利" in ctx["scene_description_zh"]
+    assert "Bella Pasta" in ctx["scene_description"]
     assert ctx["setting_zh"]
 
 
@@ -51,4 +51,4 @@ def test_mock_opening_all_scenarios(scenario_id: str, variant_id: str):
     assert used_mock is True
     assert ctx["variant_id"] == variant_id
     assert len(ctx["opening_reply"]) > 10
-    assert len(ctx["scene_hint_zh"]) > 4
+    assert len(ctx["scene_hint"]) > 4
