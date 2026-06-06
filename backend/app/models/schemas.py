@@ -58,6 +58,10 @@ class SessionStartResponse(BaseModel):
     context_type: str = ""
     context_filename: str = ""
     context_preview: str = ""
+    extraction_method: str = Field(
+        default="",
+        description="How context text was extracted: text or ocr.",
+    )
 
 
 class TranscriptTurn(BaseModel):

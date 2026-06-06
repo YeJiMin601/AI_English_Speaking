@@ -15,20 +15,20 @@ SCENARIO_CONTEXT_SPECS: dict[str, ScenarioContextSpec] = {
     "interview": ScenarioContextSpec(
         context_type="resume",
         label_zh="简历",
-        hint_zh="上传 PDF 或 TXT 简历，AI 将围绕你的经历提问。",
-        accept_extensions=(".txt", ".md", ".pdf"),
+        hint_zh="支持 TXT/PDF/图片；扫描版 PDF 将自动 OCR 识别。",
+        accept_extensions=(".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"),
     ),
     "ordering": ScenarioContextSpec(
         context_type="menu",
         label_zh="菜单",
-        hint_zh="上传 PDF 或 TXT 菜单，AI 将引导你按菜单点餐。",
-        accept_extensions=(".txt", ".md", ".pdf"),
+        hint_zh="支持 TXT/PDF/菜单照片；图片型 PDF 将自动 OCR 提取菜品。",
+        accept_extensions=(".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"),
     ),
     "meeting": ScenarioContextSpec(
         context_type="slides",
         label_zh="会议材料",
-        hint_zh="上传 PDF 或 TXT 会议材料（PPT 可先导出为 PDF），AI 将围绕议题讨论。",
-        accept_extensions=(".txt", ".md", ".pdf"),
+        hint_zh="支持 TXT/PDF/截图；扫描版材料将自动 OCR 识别。",
+        accept_extensions=(".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"),
     ),
 }
 
