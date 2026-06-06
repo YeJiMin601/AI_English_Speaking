@@ -65,6 +65,11 @@ class SessionStartResponse(BaseModel):
     context_type: str = ""
     context_filename: str = ""
     context_preview: str = ""
+    context_excerpt: str = Field(
+        default="",
+        description="Full extracted text for on-screen reference panel (truncated server-side).",
+    )
+    context_char_count: int = 0
     extraction_method: str = Field(
         default="",
         description="How context text was extracted: text or ocr.",

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI English Speaking Coach</title>
-    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/style.css?v=11" />
   </head>
   <body>
     <header class="header">
@@ -13,6 +13,7 @@
       <p id="health-status" class="health">Checking service status…</p>
     </header>
 
+    <div class="app-layout">
     <main class="main">
       <section class="card" id="section-scenarios">
         <h2>1. Choose a scenario</h2>
@@ -87,6 +88,20 @@
       </section>
     </main>
 
+    <aside id="context-panel" class="context-panel hidden" aria-label="Uploaded reference material">
+      <div class="context-panel-inner card">
+        <h2 class="context-panel-title">Reference material</h2>
+        <p class="context-panel-filename hint"></p>
+        <p class="context-panel-meta hint"></p>
+        <div class="context-panel-viewport">
+          <pre class="context-panel-body hidden"></pre>
+          <img class="context-panel-image hidden" alt="Uploaded reference image" />
+          <embed class="context-panel-embed hidden" type="application/pdf" />
+        </div>
+      </div>
+    </aside>
+    </div>
+
     <footer class="footer">
       <a href="/docs" target="_blank" rel="noreferrer">API docs (Swagger)</a>
     </footer>
@@ -97,6 +112,6 @@
     <script src="/js/tts.js?v=06"></script>
     <script src="/js/realtime-vad.js?v=06"></script>
     <script src="/js/session-playback.js?v=06"></script>
-    <script src="/js/app.js?v=08"></script>
+    <script src="/js/app.js?v=10"></script>
   </body>
 </html>
