@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 class ContextUploadInfo(BaseModel):
     enabled: bool = True
     context_type: str = ""
-    label_zh: str = ""
-    hint_zh: str = ""
+    label: str = ""
+    hint: str = ""
     accept: str = ".txt,.md,.pdf"
 
 
@@ -21,6 +21,7 @@ class Scenario(BaseModel):
         description="Short preview of the scenario opening line.",
     )
     context_upload: ContextUploadInfo | None = None
+    is_custom: bool = False
 
 
 PracticeMode = Literal["turn", "realtime"]
@@ -32,6 +33,12 @@ class SessionStartRequest(BaseModel):
         default="turn",
         description="turn: show transcript per turn; realtime: hide text during practice.",
     )
+    custom_scene_description: str = Field(
+        default="",
+        description="Required when scenario_id is custom.",
+    )
+    custom_ai_role: str = Field(default="", description="Optional AI role for custom scenario.")
+    custom_user_role: str = Field(default="", description="Optional learner role for custom scenario.")
 
 
 class SessionStartResponse(BaseModel):

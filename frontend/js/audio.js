@@ -11,7 +11,7 @@ const AudioRecorder = {
 
   async start() {
     if (!this.isSupported()) {
-      throw new Error("此浏览器不支持麦克风录音。");
+      throw new Error("This browser does not support microphone recording.");
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     this._chunks = [];

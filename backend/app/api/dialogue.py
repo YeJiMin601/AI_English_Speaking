@@ -29,7 +29,10 @@ async def post_dialogue(
         raise HTTPException(status_code=400, detail="Session already ended")
 
     scenario = get_scenario(record.scenario_id)
-    role_label = scenario.role_label if scenario else "Assistant"
+    if record.scene_context and record.scene_context.get("role_label"):
+        role_label = str(record.scene_context["role_label"])
+    else:
+        role_label = scenario.role_label if scenario else "Assistant"
 
     audio_bytes = await audio.read()
     if len(audio_bytes) < MIN_AUDIO_BYTES:

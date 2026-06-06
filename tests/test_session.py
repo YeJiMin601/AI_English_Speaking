@@ -56,6 +56,30 @@ def test_session_start_with_resume_upload():
     assert data["extraction_method"] == "text"
 
 
+def test_session_start_custom_scenario():
+    res = post_start_session(
+        client,
+        "custom",
+        mode="turn",
+        custom_description="我在机场柜台询问登机口，航班去纽约。",
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["scenario_id"] == "custom"
+    assert data["variant_id"] == "custom_user"
+    assert data["opening_reply"]
+    assert data["scene_description"]
+    assert "你的描述" in data["scene_description"]
+
+
+def test_session_start_custom_requires_description():
+    res = client.post(
+        "/api/session/start",
+        data={"scenario_id": "custom", "mode": "turn"},
+    )
+    assert res.status_code == 400
+
+
 def test_session_start_meeting_upload_derives_academic_scene():
     excerpt = (
         b"Research seminar: signal modulation, OFDM, and wireless channel modeling."

@@ -1,4 +1,4 @@
-function formatApiDetail(detail, fallback = "请求失败") {
+function formatApiDetail(detail, fallback = "Request failed") {
   if (typeof detail === "string" && detail) return detail;
   if (Array.isArray(detail)) {
     return detail
@@ -44,12 +44,17 @@ const API = {
     return this.get("/api/scenarios");
   },
 
-  async startSession(scenarioId, mode = "turn", contextFile = null) {
+  async startSession(scenarioId, mode = "turn", contextFile = null, customOptions = null) {
     const form = new FormData();
     form.append("scenario_id", scenarioId);
     form.append("mode", mode);
     if (contextFile) {
       form.append("context_file", contextFile, contextFile.name);
+    }
+    if (customOptions) {
+      form.append("custom_scene_description", customOptions.description || "");
+      if (customOptions.aiRole) form.append("custom_ai_role", customOptions.aiRole);
+      if (customOptions.userRole) form.append("custom_user_role", customOptions.userRole);
     }
 
     const res = await fetch("/api/session/start", {

@@ -34,7 +34,7 @@ const SessionPlayback = (() => {
       audio.onerror = () => {
         cleanup();
         if (activeAudio === audio) activeAudio = null;
-        reject(new Error("无法播放录音片段。"));
+        reject(new Error("Could not play recording segment."));
       };
       audio.play().catch((err) => {
         cleanup();
