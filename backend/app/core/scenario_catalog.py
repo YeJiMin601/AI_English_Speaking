@@ -49,6 +49,15 @@ SCENARIO_CATALOG: dict[str, ScenarioConfig] = {
         ),
         practice_hint="Share progress clearly. Mention blockers and next steps.",
     ),
+    "custom": ScenarioConfig(
+        id="custom",
+        name="Custom Scenario",
+        description="Describe any situation you want to practice in English.",
+        role_label="Conversation Partner",
+        theme="custom",
+        opening_reply="Hello! How can I help you today?",
+        practice_hint="Speak naturally in English for your described situation.",
+    ),
 }
 
 

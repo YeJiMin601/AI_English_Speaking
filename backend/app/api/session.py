@@ -1,5 +1,6 @@
 import base64
 import logging
+from dataclasses import dataclass
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -14,11 +15,21 @@ from backend.app.models.schemas import (
     TranscriptResponse,
     TranscriptTurn,
 )
-from backend.app.services import context_extractor, context_scene, scene_opening, tts
+from backend.app.services import context_extractor, context_scene, custom_scene, scene_opening, tts
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/session", tags=["session"])
+
+
+@dataclass
+class StartRequestPayload:
+    scenario_id: str
+    mode: str
+    context_file: UploadFile | None
+    custom_scene_description: str = ""
+    custom_ai_role: str = ""
+    custom_user_role: str = ""
 
 
 async def _maybe_synthesize_opening(text: str) -> tuple[str, str]:
@@ -50,15 +61,28 @@ def _append_context_to_scene_description(
     return line
 
 
-async def _parse_start_request(
-    request: Request,
-) -> tuple[str, str, UploadFile | None]:
+def _role_label_for_session(record, scenario) -> str:
+    if record.scene_context and record.scene_context.get("role_label"):
+        return str(record.scene_context["role_label"])
+    if scenario:
+        return scenario.role_label
+    return "Assistant"
+
+
+async def _parse_start_request(request: Request) -> StartRequestPayload:
     content_type = request.headers.get("content-type", "")
     context_file: UploadFile | None = None
 
     if "application/json" in content_type:
         payload = SessionStartRequest.model_validate(await request.json())
-        return payload.scenario_id, payload.mode, None
+        return StartRequestPayload(
+            scenario_id=payload.scenario_id,
+            mode=payload.mode,
+            context_file=None,
+            custom_scene_description=payload.custom_scene_description or "",
+            custom_ai_role=payload.custom_ai_role or "",
+            custom_user_role=payload.custom_user_role or "",
+        )
 
     if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
         form = await request.form()
@@ -69,7 +93,14 @@ async def _parse_start_request(
         raw_file = form.get("context_file")
         if isinstance(raw_file, StarletteUploadFile) and raw_file.filename:
             context_file = raw_file  # type: ignore[assignment]
-        return scenario_id, mode, context_file
+        return StartRequestPayload(
+            scenario_id=scenario_id,
+            mode=mode,
+            context_file=context_file,
+            custom_scene_description=str(form.get("custom_scene_description") or "").strip(),
+            custom_ai_role=str(form.get("custom_ai_role") or "").strip(),
+            custom_user_role=str(form.get("custom_user_role") or "").strip(),
+        )
 
     raise HTTPException(
         status_code=415,
@@ -79,20 +110,20 @@ async def _parse_start_request(
 
 @router.post("/start", response_model=SessionStartResponse)
 async def start_session(request: Request) -> SessionStartResponse:
-    scenario_id, mode, context_file = await _parse_start_request(request)
+    payload = await _parse_start_request(request)
 
-    scenario = get_scenario(scenario_id)
+    scenario = get_scenario(payload.scenario_id)
     if scenario is None:
-        raise HTTPException(status_code=404, detail=f"Unknown scenario: {scenario_id}")
+        raise HTTPException(status_code=404, detail=f"Unknown scenario: {payload.scenario_id}")
 
-    session_mode = mode if mode in VALID_MODES else "turn"
+    session_mode = payload.mode if payload.mode in VALID_MODES else "turn"
     record = session_store.create(scenario_id=scenario.id, mode=session_mode)
 
     context_material: dict | None = None
-    if context_file is not None and context_file.filename:
+    if payload.scenario_id != "custom" and payload.context_file is not None and payload.context_file.filename:
         context_material = await context_extractor.extract_context_material(
             scenario.id,
-            context_file,
+            payload.context_file,
         )
         session_store.set_context_material(record.session_id, context_material)
 
@@ -105,36 +136,67 @@ async def start_session(request: Request) -> SessionStartResponse:
     opening_audio_base64 = ""
     opening_audio_mime = "audio/mpeg"
     opening_reply = scenario.opening_reply
+    practice_hint = scenario.practice_hint
+    role_label = scenario.role_label
 
-    derived_from_upload = bool(context_material)
-    variant = None
-    if context_material:
-        variant, _ = await context_scene.derive_variant_from_context(scenario, context_material)
-    elif session_mode == "realtime":
-        variant = pick_variant(scenario.id)
+    if payload.scenario_id == "custom":
+        if not payload.custom_scene_description.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="custom_scene_description is required for custom scenario.",
+            )
+        try:
+            scene_context, mock_opening = await custom_scene.generate_from_description(
+                payload.custom_scene_description,
+                ai_role=payload.custom_ai_role,
+                user_role=payload.custom_user_role,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if variant is not None:
-        scene_context, mock_opening = await scene_opening.generate_realtime_opening(
-            scenario,
-            variant,
-            context_material=context_material,
-            derived_from_upload=derived_from_upload,
-        )
-        scene_description = _append_context_to_scene_description(
-            scene_context["scene_description_zh"],
-            context_material,
-        )
-        scene_context["scene_description_zh"] = scene_description
         session_store.set_scene_context(record.session_id, scene_context)
         opening_reply = scene_context["opening_reply"]
         variant_id = scene_context["variant_id"]
         variant_label = scene_context["variant_label_en"]
         variant_label_zh = scene_context["variant_label_zh"]
         scene_hint = scene_context["scene_hint_zh"]
+        scene_description = scene_context["scene_description_zh"]
+        practice_hint = scene_context.get("practice_hint") or practice_hint
+        role_label = scene_context.get("role_label") or role_label
         if session_mode == "realtime":
             opening_audio_base64, opening_audio_mime = await _maybe_synthesize_opening(
                 opening_reply
             )
+    else:
+        derived_from_upload = bool(context_material)
+        variant = None
+        if context_material:
+            variant, _ = await context_scene.derive_variant_from_context(scenario, context_material)
+        elif session_mode == "realtime":
+            variant = pick_variant(scenario.id)
+
+        if variant is not None:
+            scene_context, mock_opening = await scene_opening.generate_realtime_opening(
+                scenario,
+                variant,
+                context_material=context_material,
+                derived_from_upload=derived_from_upload,
+            )
+            scene_description = _append_context_to_scene_description(
+                scene_context["scene_description_zh"],
+                context_material,
+            )
+            scene_context["scene_description_zh"] = scene_description
+            session_store.set_scene_context(record.session_id, scene_context)
+            opening_reply = scene_context["opening_reply"]
+            variant_id = scene_context["variant_id"]
+            variant_label = scene_context["variant_label_en"]
+            variant_label_zh = scene_context["variant_label_zh"]
+            scene_hint = scene_context["scene_hint_zh"]
+            if session_mode == "realtime":
+                opening_audio_base64, opening_audio_mime = await _maybe_synthesize_opening(
+                    opening_reply
+                )
 
     session_store.append_message(
         record.session_id,
@@ -149,11 +211,11 @@ async def start_session(request: Request) -> SessionStartResponse:
         session_id=record.session_id,
         scenario_id=scenario.id,
         scenario_name=scenario.name,
-        role_label=scenario.role_label,
+        role_label=role_label,
         theme=scenario.theme,
         mode=session_mode,  # type: ignore[arg-type]
         opening_reply=opening_reply,
-        practice_hint=scenario.practice_hint,
+        practice_hint=practice_hint,
         variant_id=variant_id,
         variant_label=variant_label,
         variant_label_zh=variant_label_zh,
@@ -178,7 +240,7 @@ def get_session_transcript(session_id: str) -> TranscriptResponse:
 
     scenario = get_scenario(record.scenario_id)
     scenario_name = scenario.name if scenario else record.scenario_id
-    role_label = scenario.role_label if scenario else "Assistant"
+    role_label = _role_label_for_session(record, scenario)
 
     turns = [
         TranscriptTurn(

@@ -91,7 +91,7 @@ const RealtimeVAD = (() => {
       handling = false;
       paused = false;
       if (running) {
-        onPhaseChange?.("listening", "请继续说话，停顿后 AI 会自动回复");
+        onPhaseChange?.("listening", "Keep speaking — AI replies after you pause");
       }
     }
   }
@@ -110,7 +110,7 @@ const RealtimeVAD = (() => {
           speechStartedAt = now;
           silenceStartedAt = 0;
           startSegment();
-          onPhaseChange?.("listening", "正在听你说话…");
+          onPhaseChange?.("listening", "Listening…");
         } else {
           silenceStartedAt = 0;
         }
@@ -138,7 +138,7 @@ const RealtimeVAD = (() => {
     onPhaseChange = callbacks.onPhaseChange;
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("此浏览器不支持麦克风。");
+      throw new Error("This browser does not support the microphone.");
     }
 
     stream = await navigator.mediaDevices.getUserMedia({
@@ -159,7 +159,7 @@ const RealtimeVAD = (() => {
     paused = false;
     handling = false;
     speechDetected = false;
-    onPhaseChange?.("listening", "请开始说话，停顿后 AI 会自动回复");
+    onPhaseChange?.("listening", "Start speaking — AI replies after you pause");
     rafId = requestAnimationFrame(tick);
   }
 

@@ -16,5 +16,8 @@ def test_scenarios():
     response = client.get("/api/scenarios")
     assert response.status_code == 200
     scenarios = response.json()
-    assert len(scenarios) >= 3
+    assert len(scenarios) >= 4
     assert scenarios[0]["id"]
+    custom = next((s for s in scenarios if s["id"] == "custom"), None)
+    assert custom is not None
+    assert custom["is_custom"] is True

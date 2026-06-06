@@ -23,6 +23,11 @@ MOCK_REPLIES: dict[str, list[str]] = {
         "Any blockers the team should know about?",
         "Good point. Can you estimate when that will be done?",
     ],
+    "custom": [
+        "I see. Could you tell me a bit more about that?",
+        "That makes sense. What would you like to do next?",
+        "Good point. Is there anything else you need help with?",
+    ],
 }
 
 MOCK_DEFAULT = "I see. Could you tell me a bit more about that?"

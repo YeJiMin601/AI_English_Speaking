@@ -10,8 +10,17 @@ def post_start_session(
     *,
     context_bytes: bytes | None = None,
     context_filename: str = "upload.txt",
+    custom_description: str = "",
+    custom_ai_role: str = "",
+    custom_user_role: str = "",
 ):
     data = {"scenario_id": scenario_id, "mode": mode}
+    if custom_description:
+        data["custom_scene_description"] = custom_description
+    if custom_ai_role:
+        data["custom_ai_role"] = custom_ai_role
+    if custom_user_role:
+        data["custom_user_role"] = custom_user_role
     files = None
     if context_bytes is not None:
         files = {

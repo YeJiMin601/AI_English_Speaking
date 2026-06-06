@@ -14,8 +14,8 @@ def _context_upload_for(scenario_id: str) -> ContextUploadInfo | None:
     return ContextUploadInfo(
         enabled=True,
         context_type=spec.context_type,
-        label_zh=spec.label_zh,
-        hint_zh=spec.hint_zh,
+        label=spec.label_en,
+        hint=spec.hint_en,
         accept=",".join(spec.accept_extensions),
     )
 
@@ -30,7 +30,8 @@ def list_scenario_api() -> list[Scenario]:
             role_label=s.role_label,
             theme=s.theme,
             opening_preview=s.opening_reply[:80] + ("…" if len(s.opening_reply) > 80 else ""),
-            context_upload=_context_upload_for(s.id),
+            context_upload=_context_upload_for(s.id) if s.id != "custom" else None,
+            is_custom=s.id == "custom",
         )
         for s in list_scenarios()
     ]
