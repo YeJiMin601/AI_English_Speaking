@@ -3,6 +3,7 @@ from pathlib import Path
 import httpx
 
 from backend.app.config import PROJECT_ROOT, get_settings
+from backend.app.services.spoken_text import sanitize_for_speech
 
 PROMPTS_DIR = PROJECT_ROOT / "backend" / "app" / "prompts"
 QWEN_CHAT_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -44,8 +45,15 @@ def _load_system_prompt(scenario_id: str) -> str:
         return path.read_text(encoding="utf-8").strip()
     return (
         "You are an English conversation partner. "
-        "Reply in 1-2 short sentences only (max 35 words)."
+        "Reply in 2-4 short spoken sentences (about 40-60 words)."
     )
+
+
+def _load_teaching_style() -> str:
+    path = PROMPTS_DIR / "teaching_style.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    return ""
 
 
 def _scene_context_block(scene_context: dict | None) -> str:
@@ -96,6 +104,9 @@ def _build_messages(
     context_material: dict | None = None,
 ) -> list[dict]:
     system_prompt = _load_system_prompt(scenario_id)
+    teaching_style = _load_teaching_style()
+    if teaching_style:
+        system_prompt = f"{system_prompt}\n\n{teaching_style}"
     for block in (_scene_context_block(scene_context), _context_material_block(context_material)):
         if block:
             system_prompt = f"{system_prompt}\n\n{block}"
@@ -141,8 +152,8 @@ async def reply_in_scenario(
             scene_context,
             context_material,
         ),
-        "temperature": 0.5,
-        "max_tokens": 100,
+        "temperature": 0.55,
+        "max_tokens": 180,
     }
 
     async with httpx.AsyncClient(timeout=90.0) as client:
@@ -168,7 +179,7 @@ async def reply_in_scenario(
     except (KeyError, IndexError, TypeError) as exc:
         raise ValueError(f"Unexpected LLM response: {body}") from exc
 
-    text = (text or "").strip()
+    text = sanitize_for_speech((text or "").strip())
     if not text:
         raise ValueError("LLM returned an empty reply.")
     return text, False

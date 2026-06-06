@@ -16,6 +16,7 @@ from backend.app.models.schemas import (
     TranscriptTurn,
 )
 from backend.app.services import context_extractor, context_scene, custom_scene, scene_opening, tts
+from backend.app.services.spoken_text import sanitize_for_speech
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +34,11 @@ class StartRequestPayload:
 
 
 async def _maybe_synthesize_opening(text: str) -> tuple[str, str]:
-    if not text.strip():
+    spoken = sanitize_for_speech(text)
+    if not spoken.strip():
         return "", "audio/mpeg"
     try:
-        audio_bytes, _, mime = await tts.synthesize(text)
+        audio_bytes, _, mime = await tts.synthesize(spoken)
         if audio_bytes:
             return base64.b64encode(audio_bytes).decode("ascii"), mime
     except Exception as exc:

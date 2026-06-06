@@ -2,8 +2,9 @@
 
 import io
 
-MAX_OCR_PAGES = 5
-RENDER_SCALE = 2.0
+from backend.app.core.upload_limits import MAX_OCR_PAGES, PDF_RENDER_SCALE
+
+RENDER_SCALE = PDF_RENDER_SCALE
 
 
 def pdf_pages_to_png_bytes(data: bytes, *, max_pages: int = MAX_OCR_PAGES) -> list[bytes]:
