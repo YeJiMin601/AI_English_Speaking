@@ -1,124 +1,84 @@
 # AI 英语口语陪练 (English Speaking Coach)
 
-赛题一：场景化 AI 英语口语练习工具。当前含 **PR3 场景化 LLM 多轮对话**。
+**产品简介**
 
-## 功能状态
-
-| 功能 | 状态 |
-|------|------|
-| 一键启动（FastAPI + 静态页） | ✅ |
-| 健康检查 `/api/health` | ✅ |
-| 场景列表 `/api/scenarios` | ✅ |
-| 开始/结束会话 | ✅ |
-| 按住录音 → `POST /api/dialogue` → 英文转写 | ✅ PR2 |
-| 用户气泡「回放」本地录音 | ✅ |
-| MOCK ASR（无需 API Key） | ✅ 默认开启 |
-| 通义千问 Qwen3-ASR-Flash | ✅ `ASR_PROVIDER=qwen` + 百炼 API Key |
-| 其他 Whisper 兼容 ASR | ✅ `ASR_PROVIDER=whisper` |
-| 场景化 LLM 英语回复（通义 qwen-plus / MOCK） | ✅ PR3 |
-| TTS / 纠错 / 课后总结 | 🔜 PR4+ |
-
-## 环境要求
-
-- Python 3.11+
-- Windows：PowerShell 执行 `run.ps1`；macOS/Linux：`bash run.sh`
+（请在此填写）
 
 ## 快速开始
+
+### 1. 配置 API
+
+**环境要求：** Python 3.11+
+
+在项目根目录创建 `.env`（可从模板复制）：
+
+```powershell
+copy .env.example .env
+```
+
+#### 方式 A：本地体验（无需 API Key）
+
+默认 `MOCK_MODE=true`，ASR / LLM / TTS / OCR 均走 MOCK，可直接进入第 2 步启动。
+
+#### 方式 B：百炼云端（推荐，完整体验）
+
+1. 打开 [阿里云百炼控制台](https://bailian.console.aliyun.com) 创建 API Key（形如 `sk-...`）。
+2. 编辑 `.env`，至少填写：
+
+```env
+MOCK_MODE=false
+ASR_API_KEY=sk-你的百炼密钥
+ASR_PROVIDER=qwen
+ASR_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+ASR_MODEL=qwen3-asr-flash
+
+LLM_API_KEY=          # 可留空，自动复用 ASR_API_KEY
+LLM_MODEL=qwen-turbo  # 或 qwen-plus
+
+TTS_ENABLED=true
+TTS_MODEL=cosyvoice-v3-flash
+TTS_VOICE=longanyang
+
+OCR_API_KEY=          # 上传扫描 PDF/图片时需要；可留空并复用 ASR_API_KEY
+OCR_MODEL=qwen-vl-ocr-2025-11-20
+```
+
+3. 保存后执行第 2 步；首页健康检查应显示 `ASR` / `LLM` / `TTS` / `OCR` 为 Qwen（非 MOCK）。
+
+> `.env` 勿提交到 Git（已在 `.gitignore` 中）。通义 ASR、LLM、TTS、OCR 可共用同一百炼 Key。  
+> 其他 Whisper 兼容 ASR 见 [pr-qwen-asr.md](docs/pr-qwen-asr.md) 与 `.env.example` 注释。
+
+| 现象 | 处理 |
+|------|------|
+| 仍显示 MOCK | 确认 `MOCK_MODE=false`、Key 已填 |
+| ASR/LLM 502 | 检查 Key、余额、URL 为 `dashscope.aliyuncs.com` |
+| 上传 PDF 无文字 | 配置 OCR；扫描件自动 OCR，单文件 ≤10MB |
+
+### 2. 启动程序
+
+**Windows（PowerShell）：**
 
 ```powershell
 cd "d:\CURSOR\code by crusor\AI_English"
 .\run.ps1
 ```
 
+**macOS / Linux：**
+
+```bash
+cd /path/to/AI_English
+bash run.sh
+```
+
+`run.ps1` / `run.sh` 会自动创建虚拟环境、安装依赖并启动服务。
+
 浏览器打开：**http://127.0.0.1:8000**
 
-- 首页：选择场景 → 开始练习 → **按住说话** → 松开后查看英文转写（MOCK 模式按场景返回示例句）
+- 选场景（含 Custom）→ 可选上传资料 → 选模式 → **Start practice**
 - API 文档：http://127.0.0.1:8000/docs
+- 修改 `.env` 后需 **Ctrl+C** 停止服务，再重新运行 `run.ps1`
 
-### PR2 测试方式
-
-1. `.\run.ps1` 启动后，选「Ordering Food」并开始练习。
-2. 按住「按住说话」约 1 秒再松开。
-3. 聊天气泡应出现含 `latte` 的英文句子，并标注「MOCK 识别」。
-4. 点击气泡上的 **「▶ 回放」**，应听到刚才录制的原声（与 MOCK 文字无关）。
-5. 终端执行 `pytest`，应包含 `test_dialogue.py` 用例。
-
-### 配置
-
-复制环境变量模板并按需填写（脚手架默认 `MOCK_MODE=true`，无需密钥即可运行）：
-
-```powershell
-copy .env.example .env
-```
-
-## 通义千问语音识别配置（推荐）
-
-项目已接入 **阿里云百炼 · 通义千问 Qwen3-ASR-Flash**，将浏览器录音 Base64 上传至 DashScope 进行听写。PR3 的对话 LLM 也可复用同一百炼 API Key。
-
-### 第一步：注册百炼并创建 API Key
-
-1. 打开 [阿里云百炼控制台](https://bailian.console.aliyun.com)（需阿里云账号）。
-2. 按指引开通 Model Studio / 百炼服务。
-3. 进入 **API-KEY 管理** → 创建 Key，复制（形如 `sk-...`）。
-4. 确认账户有免费额度或余额（以控制台为准）。
-
-文档：[获取 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)、[Qwen-ASR 说明](https://help.aliyun.com/zh/model-studio/qwen-asr-api-reference)
-
-### 第二步：编辑项目根目录的 `.env`
-
-```env
-MOCK_MODE=false
-
-ASR_API_KEY=sk-你的百炼密钥
-ASR_PROVIDER=qwen
-ASR_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-ASR_MODEL=qwen3-asr-flash
-```
-
-> `.env` 不要提交到 GitHub（已在 `.gitignore` 中）。
-
-### 第三步：重启并验证
-
-1. 终端 **Ctrl+C** 停止服务，再 `.\run.ps1`。
-2. 浏览器 **Ctrl+F5** 刷新 http://127.0.0.1:8000
-3. 开始练习 → 按住说话说英语（如 *Hello, nice to meet you*）→ 松开。
-4. 成功标志：
-   - 气泡标注 **（通义千问 ASR）**
-   - 文字接近你刚说的内容
-   - **回放** 仍可听原声
-
-### 其他 ASR 服务（Whisper 兼容）
-
-```env
-ASR_PROVIDER=whisper
-ASR_API_KEY=sk-...
-ASR_BASE_URL=https://api.siliconflow.cn/v1
-```
-
-### 常见问题
-
-| 现象 | 处理 |
-|------|------|
-| 仍显示「MOCK 识别」 | `MOCK_MODE=false`、`ASR_API_KEY` 已填、已重启 |
-| `ASR provider error` / 502 | Key 错误、无余额、地域 URL 不对（国内用 `dashscope.aliyuncs.com`） |
-| 识别结果为空 | 录音太短；靠近麦克风；检查浏览器是否允许麦克风 |
-| 识别很慢 | 通义云端首次调用可能数秒，属正常 |
-
-### PR3 LLM 对话配置
-
-`POST /api/dialogue` 在 ASR 后会调用 LLM 生成场景内英语回复。配置示例：
-
-```env
-LLM_API_KEY=          # 可留空，自动复用 ASR_API_KEY
-LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-LLM_MODEL=qwen-plus
-```
-
-验证：开始练习 → 按住说话 → 应出现 **用户转写 + AI 英语回复**（标注「通义千问」或「MOCK 回复」）。
-
-**说明**：通义 ASR 与 LLM 可共用同一百炼 Key。
-
-## 开发
+**开发 / 测试（可选）：**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -126,13 +86,87 @@ pip install -r requirements.txt
 pytest
 ```
 
+## 功能状态（当前）
+
+| 功能 | 状态 |
+|------|------|
+| 一键启动（FastAPI + 静态页） | ✅ PR-01 |
+| 场景列表 / 会话开始与结束 | ✅ PR-01 |
+| 按住录音 → ASR 英文转写 | ✅ PR-02 |
+| 用户录音回放 | ✅ PR-02b |
+| 通义 Qwen3-ASR / Whisper / MOCK | ✅ PR-02 |
+| 场景化 LLM 多轮英语回复 | ✅ PR-03 |
+| CosyVoice TTS 朗读 AI 回复 | ✅ PR-03b |
+| 双模式：一问一答 / 实时对话 | ✅ PR-04 |
+| 实时模式动态开场与子情景 | ✅ PR-04b |
+| 场景材料上传（简历/菜单/会议等） | ✅ PR-04c |
+| 扫描 PDF / 图片 OCR 解析 | ✅ PR-04d |
+| 自定义场景（描述驱动） | ✅ PR-05 |
+| 自定义场景 + 可选资料上传 | ✅ PR-05b |
+| 右侧原文件资料预览面板 | ✅ PR-05c |
+| 生动教学语气 + 语音无 LaTeX + 上传 10MB/8k 字 | ✅ PR-05d |
+| PPTX 解析 / 场景模板与历史 | 🔜 PR-04e / PR-05e |
+
+## PR 路线图
+
+大版本按能力域划分；小版本（`a`/`b`/`c`…）为同一大版本内的增量 PR，Git 分支多为 `feat/pr-XX-…`。
+
+### PR-01 · 脚手架与架构
+
+| 小版本 | 内容 | 文档 |
+|--------|------|------|
+| — | 单进程 FastAPI + 静态前端、场景目录、会话存储 | [pr-01-architecture.md](docs/pr-01-architecture.md) |
+
+### PR-02 · 语音输入（ASR）
+
+| 小版本 | 内容 | 文档 |
+|--------|------|------|
+| PR-02 | 按住说话、音频上传、`POST /api/dialogue`、MOCK/Whisper ASR | [pr-02-voice-asr.md](docs/pr-02-voice-asr.md) |
+| PR-02b | 用户气泡「回放」本地录音 | [pr-02b-playback.md](docs/pr-02b-playback.md) |
+| （补充） | 通义千问 Qwen3-ASR-Flash 接入 | [pr-qwen-asr.md](docs/pr-qwen-asr.md) |
+
+### PR-03 · 智能对话（LLM + TTS）
+
+| 小版本 | 内容 | 文档 |
+|--------|------|------|
+| PR-03 | 场景化多轮 LLM 回复、history + `prompts/{scenario}.txt` | [pr-03-llm-dialogue.md](docs/pr-03-llm-dialogue.md) |
+| PR-03b | 百炼 CosyVoice TTS 自动朗读；浏览器 TTS 兜底 | [pr-03b-tts.md](docs/pr-03b-tts.md) |
+
+### PR-04 · 沉浸练习（模式 / 开场 / 材料）
+
+| 小版本 | 内容 | 文档 |
+|--------|------|------|
+| PR-04 | **Turn** 一问一答 vs **Realtime** 实时连续对话；会话 transcript | [pr-04-turn-and-realtime-modes.md](docs/pr-04-turn-and-realtime-modes.md) |
+| PR-04b | 实时模式随机子情景 + LLM 动态开场（环境仅屏幕展示） | [pr-04b-dynamic-scene-opening.md](docs/pr-04b-dynamic-scene-opening.md) |
+| PR-04c | 按场景上传 TXT/PDF/图片；材料驱动子情景；注入 LLM | [pr-04c-context-upload.md](docs/pr-04c-context-upload.md) |
+| PR-04d | 无文字层 PDF、图片 → Qwen-VL-OCR 回退 | [pr-04d-ocr-context-parsing.md](docs/pr-04d-ocr-context-parsing.md) |
+| PR-04e | PPTX 解析（规划） | — |
+
+### PR-05 · 自定义场景与体验
+
+| 小版本 | 内容 | 文档 |
+|--------|------|------|
+| PR-05 | 第四场景 `custom`：用户描述生成情景与开场 | [pr-05-custom-scenario.md](docs/pr-05-custom-scenario.md) |
+| PR-05b | 自定义场景支持可选参考资料上传 | [pr-05b-custom-scenario-upload.md](docs/pr-05b-custom-scenario-upload.md) |
+| PR-05c | 选文件后右侧等大面板预览原始 TXT/图/PDF | [pr-05c-context-material-panel.md](docs/pr-05c-context-material-panel.md) |
+| PR-05d | 导师式讲解（动机/比喻）；TTS 去除 `$` LaTeX；上传 10MB、excerpt 8000 字、OCR 10 页 | [pr-05d-vivid-teacher-spoken-replies.md](docs/pr-05d-vivid-teacher-spoken-replies.md) |
+| PR-05e | 场景模板 / 练习历史保存（规划） | — |
+
+### Git 分支栈（参考）
+
+```text
+main
+ └── feat/pr-04c-context-upload
+      └── … → feat/pr-05d-vivid-teacher-upload-limits  (当前最新)
+```
+
 ## 项目结构
 
 ```text
-backend/app/     # FastAPI 与业务逻辑
-frontend/        # 静态页面（由 Python 同一端口托管）
-tests/           # 冒烟测试
-docs/            # 架构说明
+backend/app/     # FastAPI、业务逻辑、prompts
+frontend/        # 英文 UI、录音、实时 VAD、资料面板
+tests/           # pytest
+docs/            # PR-01～PR-05 设计文档（pr-*.md）
 ```
 
 ## Demo 视频
