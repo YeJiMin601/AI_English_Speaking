@@ -90,15 +90,31 @@ def compose_scene_description(
     return "\n".join(lines)
 
 
-def _mock_opening(scenario: ScenarioConfig, variant: ScenarioVariant) -> dict:
+def _mock_opening(
+    scenario: ScenarioConfig,
+    variant: ScenarioVariant,
+    *,
+    derived_from_upload: bool = False,
+) -> dict:
     opening, hint = MOCK_OPENINGS.get(
         (scenario.id, variant.id),
         (
+            "Thanks for joining. Could you walk me through your background?",
+            "请结合上传材料中的经历用英语回答。",
+        )
+        if derived_from_upload
+        else (
             "Hello! How can I help you today?",
             "请用英语自然对话。",
         ),
     )
-    return _build_scene_context(scenario, variant, opening, hint)
+    return _build_scene_context(
+        scenario,
+        variant,
+        opening,
+        hint,
+        derived_from_upload=derived_from_upload,
+    )
 
 
 def _build_scene_context(
@@ -106,6 +122,8 @@ def _build_scene_context(
     variant: ScenarioVariant,
     opening_reply: str,
     scene_hint_zh: str,
+    *,
+    derived_from_upload: bool = False,
 ) -> dict:
     scene_description_zh = compose_scene_description(
         variant,
@@ -122,6 +140,7 @@ def _build_scene_context(
         "scene_description_zh": scene_description_zh,
         "opening_reply": opening_reply.strip(),
         "role_label": scenario.role_label,
+        "derived_from_upload": derived_from_upload,
     }
 
 
@@ -147,6 +166,9 @@ def _parse_opening_json(raw: str) -> dict[str, str]:
 async def generate_realtime_opening(
     scenario: ScenarioConfig,
     variant: ScenarioVariant,
+    context_material: dict | None = None,
+    *,
+    derived_from_upload: bool = False,
 ) -> tuple[dict, bool]:
     """
     Build scene_context for a realtime session opening.
@@ -154,7 +176,7 @@ async def generate_realtime_opening(
     """
     api_key = _effective_llm_key()
     if not api_key:
-        return _mock_opening(scenario, variant), True
+        return _mock_opening(scenario, variant, derived_from_upload=derived_from_upload), True
 
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
@@ -169,6 +191,18 @@ async def generate_realtime_opening(
         f"Learner practice focus: {scenario.practice_hint}\n"
         "Remember: opening_reply is spoken dialogue only; no environment description."
     )
+    if derived_from_upload:
+        user_prompt += (
+            "\n\nThis sub-setting was derived from the learner's uploaded material. "
+            "Keep opening_reply and scene_hint_zh aligned with that specific setting."
+        )
+    elif context_material and context_material.get("excerpt"):
+        user_prompt += (
+            f"\n\nUploaded {context_material.get('label_zh', 'material')} "
+            f"({context_material.get('filename', 'file')}). "
+            "Reference it in scene_hint_zh and tailor opening_reply when natural.\n"
+            f"{context_material['excerpt'][:1200]}"
+        )
 
     payload = {
         "model": model,
@@ -190,18 +224,19 @@ async def generate_realtime_opening(
             json=payload,
         )
         if response.is_error:
-            return _mock_opening(scenario, variant), True
+            return _mock_opening(scenario, variant, derived_from_upload=derived_from_upload), True
         body = response.json()
 
     try:
         content = body["choices"][0]["message"]["content"]
         parsed = _parse_opening_json(content)
     except (KeyError, IndexError, TypeError, json.JSONDecodeError, ValueError):
-        return _mock_opening(scenario, variant), True
+        return _mock_opening(scenario, variant, derived_from_upload=derived_from_upload), True
 
     return _build_scene_context(
         scenario,
         variant,
         parsed["opening_reply"],
         parsed["scene_hint_zh"],
+        derived_from_upload=derived_from_upload,
     ), False

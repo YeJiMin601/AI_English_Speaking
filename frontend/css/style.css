@@ -142,6 +142,46 @@ body {
   font-size: 0.9rem;
 }
 
+.context-upload {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.context-upload h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.context-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+}
+
+.context-file-label {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.context-file-label input[type="file"] {
+  position: absolute;
+  width: 0.1px;
+  height: 0.1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.context-file-name {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .placeholder {
   color: var(--muted);
   font-style: italic;
