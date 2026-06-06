@@ -6,11 +6,13 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 
 from backend.app.core.context_types import ScenarioContextSpec, get_context_spec
+from backend.app.core.upload_limits import (
+    MAX_CONTEXT_CHARS,
+    MAX_FILE_BYTES,
+    MAX_FILE_MB,
+    PREVIEW_CHARS,
+)
 from backend.app.services import document_ocr, pdf_render
-
-MAX_CONTEXT_CHARS = 3500
-MAX_FILE_BYTES = 5 * 1024 * 1024
-PREVIEW_CHARS = 120
 
 TEXT_EXTENSIONS = {".txt", ".md"}
 PDF_EXTENSIONS = {".pdf"}
@@ -169,7 +171,10 @@ async def extract_context_material(
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="File too large (max 5 MB).")
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large (max {MAX_FILE_MB} MB).",
+        )
 
     try:
         raw_text, extraction_method, mock_ocr = await _extract_raw_text(

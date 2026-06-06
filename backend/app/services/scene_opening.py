@@ -5,6 +5,7 @@ import httpx
 
 from backend.app.config import get_settings
 from backend.app.core.scenario_catalog import ScenarioConfig
+from backend.app.core.upload_limits import SCENE_OPENING_EXCERPT_CHARS
 from backend.app.core.scenario_variants import ScenarioVariant
 from backend.app.services.llm import QWEN_CHAT_BASE, _effective_llm_key
 
@@ -201,7 +202,7 @@ async def generate_realtime_opening(
             f"\n\nUploaded {context_material.get('label_en', 'material')} "
             f"({context_material.get('filename', 'file')}). "
             "Reference it in scene_hint and tailor opening_reply when natural.\n"
-            f"{context_material['excerpt'][:1200]}"
+            f"{context_material['excerpt'][:SCENE_OPENING_EXCERPT_CHARS]}"
         )
 
     payload = {
