@@ -74,6 +74,13 @@ def _load_teaching_style() -> str:
     return ""
 
 
+def _load_spoken_output_rules() -> str:
+    path = PROMPTS_DIR / "spoken_output.txt"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    return ""
+
+
 def user_requests_explanation(history: list[dict]) -> bool:
     """True when the latest user turn asks why or what something means."""
     for item in reversed(history):
@@ -147,6 +154,9 @@ def _build_messages(
     explanation_mode: bool = False,
 ) -> list[dict]:
     system_prompt = _load_system_prompt(scenario_id)
+    spoken_rules = _load_spoken_output_rules()
+    if spoken_rules:
+        system_prompt = f"{system_prompt}\n\n{spoken_rules}"
     if scenario_id == "custom":
         teaching_style = _load_teaching_style()
         if teaching_style:

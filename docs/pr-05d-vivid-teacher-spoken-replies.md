@@ -46,6 +46,8 @@ LLM 返回后统一 `sanitize_for_speech()`：
 
 用于：**存会话、API 返回、TTS 合成**（同一条干净文本）。
 
+> **后续 PR-05i** 扩展清洗：Markdown `*`、Unicode 希腊字母（φ₁）、`P(A|B)` 等 → 见 `pr-05i-speech-friendly-formulas.md`。
+
 #### 3. LLM 参数
 
 - `max_tokens` 100 → 180，容纳稍长的教学句
