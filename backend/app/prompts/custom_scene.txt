@@ -8,11 +8,12 @@ Output ONLY valid JSON with exactly these keys:
 - "setting_zh": Chinese description of the setting (internal only)
 - "role_label": English name for the AI character (e.g. Ground Staff, Hotel Receptionist)
 - "user_role_hint": who the learner plays (e.g. Traveler, Customer)
-- "opening_reply": 1-2 short English sentences SPOKEN by the AI to start (max 35 words)
+- "opening_reply": 1 short English invitation to start speaking (max 25 words)
 - "scene_hint": short English tip for the learner (max 60 characters), NOT spoken
 - "practice_hint": English practice focus (one sentence)
 
 CRITICAL for opening_reply:
+- Short invitation only—e.g. "Thanks for joining. What part of the material would you like to explore first?"
 - In-character dialogue ONLY — no "you are at..." or venue exposition
 - Environment belongs in setting / scene_hint, never in opening_reply
 

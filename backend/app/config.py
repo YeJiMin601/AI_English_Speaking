@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_base_url: str = ""
     llm_model: str = ""
+    llm_dialogue_model: str = ""
+    llm_scene_model: str = ""
 
     asr_api_key: str = ""
     asr_base_url: str = ""
@@ -54,6 +56,24 @@ def resolved_asr_provider() -> str:
 def llm_is_configured() -> bool:
     settings = get_settings()
     return bool((settings.llm_api_key or settings.asr_api_key or "").strip())
+
+
+def resolved_llm_dialogue_model() -> str:
+    settings = get_settings()
+    if settings.llm_dialogue_model.strip():
+        return settings.llm_dialogue_model.strip()
+    if settings.llm_model.strip():
+        return settings.llm_model.strip()
+    return "qwen-turbo"
+
+
+def resolved_llm_scene_model() -> str:
+    settings = get_settings()
+    if settings.llm_scene_model.strip():
+        return settings.llm_scene_model.strip()
+    if settings.llm_model.strip():
+        return settings.llm_model.strip()
+    return "qwen-plus"
 
 
 def tts_is_configured() -> bool:

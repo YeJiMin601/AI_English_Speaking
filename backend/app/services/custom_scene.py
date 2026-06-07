@@ -5,7 +5,8 @@ import re
 
 import httpx
 
-from backend.app.config import PROJECT_ROOT, get_settings
+from backend.app.config import PROJECT_ROOT, get_settings, resolved_llm_scene_model
+from backend.app.core.context_excerpt import scene_excerpt
 from backend.app.core.scenario_catalog import ScenarioConfig, get_scenario
 from backend.app.services.llm import QWEN_CHAT_BASE, _effective_llm_key
 from backend.app.services.scene_opening import compose_scene_description
@@ -48,7 +49,7 @@ MOCK_GENERIC = {
     "setting_zh": "根据你的描述生成的英语对话场景。请用英语自然交流。",
     "role_label": "Conversation Partner",
     "user_role_hint": "You",
-    "opening_reply": "Hi! I'm ready when you are — what would you like to start with?",
+    "opening_reply": "Thanks for joining. What would you like to explore first?",
     "scene_hint": "Start speaking naturally in English.",
     "practice_hint": "Stay in your described situation and speak in English.",
 }
@@ -190,19 +191,19 @@ async def generate_from_description(
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
     url = f"{base_url}/chat/completions"
-    model = settings.llm_model or "qwen-turbo"
+    model = resolved_llm_scene_model()
 
     user_prompt = f"Learner scene description:\n{user_description}\n"
     if ai_role.strip():
         user_prompt += f"\nAI should play: {ai_role.strip()}"
     if user_role.strip():
         user_prompt += f"\nLearner plays: {user_role.strip()}"
-    excerpt = (context_material or {}).get("excerpt") or ""
-    if excerpt.strip():
+    excerpt = scene_excerpt(context_material)
+    if excerpt:
         user_prompt += (
             "\n\nOptional reference material "
             "(use for specific facts; keep the learner's scene framing primary):\n"
-            f"{excerpt.strip()}\n"
+            f"{excerpt}\n"
         )
 
     payload = {

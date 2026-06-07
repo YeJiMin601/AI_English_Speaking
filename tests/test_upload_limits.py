@@ -8,6 +8,7 @@ def test_file_size_limit_is_10mb():
 
 def test_context_and_ocr_limits_increased():
     assert upload_limits.MAX_CONTEXT_CHARS == 8000
+    assert upload_limits.DIALOGUE_EXCERPT_CHARS == 2000
     assert upload_limits.MAX_OCR_PAGES == 10
     assert upload_limits.SCENE_OPENING_EXCERPT_CHARS == 4000
     assert upload_limits.CONTEXT_SCENE_EXCERPT_CHARS == 5000

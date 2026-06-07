@@ -6,9 +6,9 @@ import re
 
 import httpx
 
-from backend.app.config import PROJECT_ROOT, get_settings
+from backend.app.config import PROJECT_ROOT, get_settings, resolved_llm_scene_model
+from backend.app.core.context_excerpt import scene_excerpt
 from backend.app.core.scenario_catalog import ScenarioConfig
-from backend.app.core.upload_limits import CONTEXT_SCENE_EXCERPT_CHARS
 from backend.app.core.scenario_variants import ScenarioVariant, pick_variant
 from backend.app.services.llm import QWEN_CHAT_BASE, _effective_llm_key
 
@@ -215,9 +215,9 @@ async def derive_variant_from_context(
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
     url = f"{base_url}/chat/completions"
-    model = settings.llm_model or "qwen-turbo"
+    model = resolved_llm_scene_model()
 
-    excerpt = (context_material.get("excerpt") or "")[:CONTEXT_SCENE_EXCERPT_CHARS]
+    excerpt = scene_excerpt(context_material)
     user_prompt = (
         f"Base scenario: {scenario.name}\n"
         f"Assistant role: {scenario.role_label}\n"

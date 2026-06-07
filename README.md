@@ -1,8 +1,10 @@
 # AI 英语口语陪练 (English Speaking Coach)
 
 **产品简介**
-
-（请在此填写）
+提供沉浸式、场景化对话，适合有一定英语基础的学生。
+自定义情景： 粤菜馆、咖啡店点单；上传自己的简历进行模拟面试；上传PPT和AI讨论； 和教授office hour。
+宗旨： 没有字幕，没有翻译，连贯对话，事后复盘。
+如果一开始Mode2：realtime有些困难，请尝试Mode1：Turn-based。
 
 ## 快速开始
 
@@ -87,7 +89,7 @@ pytest
 ```
 
 ## 功能状态（当前）
-
+第一次上传的版本将pr-01到pr-03合并上传，后续的内容在此版本上逐渐更新
 | 功能 | 状态 |
 |------|------|
 | 一键启动（FastAPI + 静态页） | ✅ PR-01 |
@@ -105,11 +107,13 @@ pytest
 | 自定义场景 + 可选资料上传 | ✅ PR-05b |
 | 右侧原文件资料预览面板 | ✅ PR-05c |
 | 生动教学语气 + 语音无 LaTeX + 上传 10MB/8k 字 | ✅ PR-05d |
-| PPTX 解析 / 场景模板与历史 | 🔜 PR-04e / PR-05e |
+| 自定义引导式短回复（少说多问） | 🔜 PR-05f |
+| 体感速度优化（turbo / excerpt 瘦身） | 🔜 PR-05e |
+| PPTX 解析 / 场景模板与历史 | 🔜 PR-04e / PR-05g |
 
 ## PR 路线图
 
-大版本按能力域划分；小版本（`a`/`b`/`c`…）为同一大版本内的增量 PR，Git 分支多为 `feat/pr-XX-…`。
+大版本按能力域划分；小版本（`b`/`c`…）为同一大版本内的增量 PR，Git 分支多为 `feat/pr-XX-…`。
 
 ### PR-01 · 脚手架与架构
 
@@ -149,8 +153,10 @@ pytest
 | PR-05 | 第四场景 `custom`：用户描述生成情景与开场 | [pr-05-custom-scenario.md](docs/pr-05-custom-scenario.md) |
 | PR-05b | 自定义场景支持可选参考资料上传 | [pr-05b-custom-scenario-upload.md](docs/pr-05b-custom-scenario-upload.md) |
 | PR-05c | 选文件后右侧等大面板预览原始 TXT/图/PDF | [pr-05c-context-material-panel.md](docs/pr-05c-context-material-panel.md) |
-| PR-05d | 导师式讲解（动机/比喻）；TTS 去除 `$` LaTeX；上传 10MB、excerpt 8000 字、OCR 10 页 | [pr-05d-vivid-teacher-spoken-replies.md](docs/pr-05d-vivid-teacher-spoken-replies.md) |
-| PR-05e | 场景模板 / 练习历史保存（规划） | — |
+| PR-05d | 生动教学 + 语音无 LaTeX + 上传 10MB/8k 字（teaching 全局，05f 收窄为仅 custom） | [pr-05d-vivid-teacher-spoken-replies.md](docs/pr-05d-vivid-teacher-spoken-replies.md) |
+| PR-05f | custom 默认 15–25 词引导提问；why/mean 单轮 40 词；自动 TTS | [pr-05f-custom-elicitation.md](docs/pr-05f-custom-elicitation.md) |
+| PR-05e | 对话 turbo、excerpt 瘦身、开场减负 | [pr-05e-latency-optimization.md](docs/pr-05e-latency-optimization.md) |
+| PR-05g | 场景模板 / 练习历史保存（规划） | — |
 
 ### Git 分支栈（参考）
 

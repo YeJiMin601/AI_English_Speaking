@@ -3,9 +3,9 @@ import re
 
 import httpx
 
-from backend.app.config import get_settings
+from backend.app.config import get_settings, resolved_llm_scene_model
+from backend.app.core.context_excerpt import scene_excerpt
 from backend.app.core.scenario_catalog import ScenarioConfig
-from backend.app.core.upload_limits import SCENE_OPENING_EXCERPT_CHARS
 from backend.app.core.scenario_variants import ScenarioVariant
 from backend.app.services.llm import QWEN_CHAT_BASE, _effective_llm_key
 
@@ -182,7 +182,7 @@ async def generate_realtime_opening(
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
     url = f"{base_url}/chat/completions"
-    model = settings.llm_model or "qwen-turbo"
+    model = resolved_llm_scene_model()
 
     user_prompt = (
         f"Scenario: {scenario.name}\n"
@@ -197,13 +197,15 @@ async def generate_realtime_opening(
             "\n\nThis sub-setting was derived from the learner's uploaded material. "
             "Keep opening_reply and scene_hint aligned with that specific setting."
         )
-    elif context_material and context_material.get("excerpt"):
-        user_prompt += (
-            f"\n\nUploaded {context_material.get('label_en', 'material')} "
-            f"({context_material.get('filename', 'file')}). "
-            "Reference it in scene_hint and tailor opening_reply when natural.\n"
-            f"{context_material['excerpt'][:SCENE_OPENING_EXCERPT_CHARS]}"
-        )
+    elif context_material:
+        excerpt = scene_excerpt(context_material)
+        if excerpt:
+            user_prompt += (
+                f"\n\nUploaded {context_material.get('label_en', 'material')} "
+                f"({context_material.get('filename', 'file')}). "
+                "Reference it in scene_hint and tailor opening_reply when natural.\n"
+                f"{excerpt}"
+            )
 
     payload = {
         "model": model,

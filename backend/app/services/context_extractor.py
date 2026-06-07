@@ -7,11 +7,13 @@ from fastapi import HTTPException, UploadFile
 
 from backend.app.core.context_types import ScenarioContextSpec, get_context_spec
 from backend.app.core.upload_limits import (
+    DIALOGUE_EXCERPT_CHARS,
     MAX_CONTEXT_CHARS,
     MAX_FILE_BYTES,
     MAX_FILE_MB,
     PREVIEW_CHARS,
 )
+from backend.app.core.context_excerpt import truncate_text
 from backend.app.services import document_ocr, pdf_render
 
 TEXT_EXTENSIONS = {".txt", ".md"}
@@ -199,6 +201,7 @@ async def extract_context_material(
         )
 
     excerpt = _truncate(raw_text)
+    excerpt_summary = truncate_text(raw_text, DIALOGUE_EXCERPT_CHARS)
     return {
         "context_type": spec.context_type,
         "label_zh": spec.label_zh,
@@ -207,6 +210,7 @@ async def extract_context_material(
         "char_count": len(excerpt),
         "preview": _preview(excerpt),
         "excerpt": excerpt,
+        "excerpt_summary": excerpt_summary,
         "prompt_label": _prompt_label(spec),
         "extraction_method": extraction_method,
         "mock_ocr": mock_ocr,

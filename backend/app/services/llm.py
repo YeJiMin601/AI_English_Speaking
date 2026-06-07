@@ -1,12 +1,30 @@
+import re
 from pathlib import Path
 
 import httpx
 
-from backend.app.config import PROJECT_ROOT, get_settings
+from backend.app.config import PROJECT_ROOT, get_settings, resolved_llm_dialogue_model
+from backend.app.core.context_excerpt import dialogue_excerpt
 from backend.app.services.spoken_text import sanitize_for_speech
 
 PROMPTS_DIR = PROJECT_ROOT / "backend" / "app" / "prompts"
 QWEN_CHAT_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+EXPLANATION_MODE_BLOCK = (
+    "EXPLANATION_MODE (this turn only): The learner explicitly asked why or what something means. "
+    "Reply in at most 40 words: brief motivation, at most one analogy, then a question. "
+    "Next turn return to default short elicitation replies."
+)
+
+_EXPLANATION_PATTERNS = [
+    re.compile(r"\bwhy\b", re.I),
+    re.compile(r"\bwhy\s+(is|does|do|are|was|were|would|should)\b", re.I),
+    re.compile(r"what\s+(does|do)\s+.+\s+mean", re.I),
+    re.compile(r"what\s+do\s+you\s+mean", re.I),
+    re.compile(r"什么意思"),
+    re.compile(r"为什么"),
+    re.compile(r"怎么理解"),
+]
 
 MOCK_REPLIES: dict[str, list[str]] = {
     "interview": [
@@ -25,9 +43,9 @@ MOCK_REPLIES: dict[str, list[str]] = {
         "Good point. Can you estimate when that will be done?",
     ],
     "custom": [
-        "I see. Could you tell me a bit more about that?",
-        "That makes sense. What would you like to do next?",
-        "Good point. Is there anything else you need help with?",
+        "Good point. What would you like to explore next?",
+        "I see. Could you say more about that?",
+        "Interesting. What's your take on that?",
     ],
 }
 
@@ -45,7 +63,7 @@ def _load_system_prompt(scenario_id: str) -> str:
         return path.read_text(encoding="utf-8").strip()
     return (
         "You are an English conversation partner. "
-        "Reply in 2-4 short spoken sentences (about 40-60 words)."
+        "Reply in 1-2 short spoken sentences (about 15-25 words)."
     )
 
 
@@ -54,6 +72,18 @@ def _load_teaching_style() -> str:
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
     return ""
+
+
+def user_requests_explanation(history: list[dict]) -> bool:
+    """True when the latest user turn asks why or what something means."""
+    for item in reversed(history):
+        if item.get("role") != "user":
+            continue
+        text = (item.get("text") or item.get("content") or "").strip()
+        if not text:
+            return False
+        return any(pattern.search(text) for pattern in _EXPLANATION_PATTERNS)
+    return False
 
 
 def _scene_context_block(scene_context: dict | None) -> str:
@@ -81,7 +111,7 @@ def _load_context_hint(context_type: str) -> str:
 def _context_material_block(context_material: dict | None) -> str:
     if not context_material:
         return ""
-    excerpt = (context_material.get("excerpt") or "").strip()
+    excerpt = dialogue_excerpt(context_material)
     if not excerpt:
         return ""
     context_type = context_material.get("context_type") or ""
@@ -97,16 +127,27 @@ def _context_material_block(context_material: dict | None) -> str:
     return "\n".join(parts)
 
 
+def _max_tokens_for_scenario(scenario_id: str) -> int:
+    if scenario_id == "custom":
+        return 80
+    return 100
+
+
 def _build_messages(
     scenario_id: str,
     history: list[dict],
     scene_context: dict | None = None,
     context_material: dict | None = None,
+    *,
+    explanation_mode: bool = False,
 ) -> list[dict]:
     system_prompt = _load_system_prompt(scenario_id)
-    teaching_style = _load_teaching_style()
-    if teaching_style:
-        system_prompt = f"{system_prompt}\n\n{teaching_style}"
+    if scenario_id == "custom":
+        teaching_style = _load_teaching_style()
+        if teaching_style:
+            system_prompt = f"{system_prompt}\n\n{teaching_style}"
+        if explanation_mode:
+            system_prompt = f"{system_prompt}\n\n{EXPLANATION_MODE_BLOCK}"
     for block in (_scene_context_block(scene_context), _context_material_block(context_material)):
         if block:
             system_prompt = f"{system_prompt}\n\n{block}"
@@ -142,7 +183,8 @@ async def reply_in_scenario(
     settings = get_settings()
     base_url = (settings.llm_base_url or QWEN_CHAT_BASE).rstrip("/")
     url = f"{base_url}/chat/completions"
-    model = settings.llm_model or "qwen-turbo"
+    model = resolved_llm_dialogue_model()
+    explanation_mode = scenario_id == "custom" and user_requests_explanation(history)
 
     payload = {
         "model": model,
@@ -151,9 +193,10 @@ async def reply_in_scenario(
             history,
             scene_context,
             context_material,
+            explanation_mode=explanation_mode,
         ),
-        "temperature": 0.55,
-        "max_tokens": 180,
+        "temperature": 0.55 if scenario_id == "custom" else 0.55,
+        "max_tokens": _max_tokens_for_scenario(scenario_id),
     }
 
     async with httpx.AsyncClient(timeout=90.0) as client:

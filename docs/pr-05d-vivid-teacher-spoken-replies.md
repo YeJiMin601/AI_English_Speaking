@@ -23,9 +23,12 @@ Prof: … specifically, $ p_k g_{kk} \geq \bar{\gamma}_k ( … ) $, which is aff
 
 ### 方案
 
-#### 1. 共享教学风格（`teaching_style.txt`）
+#### 1. 教学风格（`teaching_style.txt`）
 
-注入所有场景 system prompt：
+> **后续 PR-05f** 将收窄为 **仅 `custom` 场景** 注入；默认 15–25 词 + 解释轮 40 词，见 `pr-05f-custom-elicitation.md`。  
+> 下列为 PR-05d 初版行为（全局注入）：
+
+注入 system prompt（05d 为全场景；05f 改为仅 custom）：
 
 - 先点明 **为什么问这个问题**（动机）
 - 用 **一两句思路 / 比喻** 帮助理解
@@ -120,5 +123,7 @@ pytest tests/test_spoken_text.py tests/test_llm.py tests/test_upload_limits.py t
 ```text
 PR-05c  附件右侧参考面板
 PR-05d  生动教学 + 语音友好 + 上传容量    ← 本文档
-PR-05e  模板 / 历史保存（可选）
+PR-05f  自定义引导式短回复（见 `pr-05f-custom-elicitation.md`）
+PR-05e  体感速度优化（见 `pr-05e-latency-optimization.md`）
+PR-05g  模板 / 历史保存（可选）
 ```

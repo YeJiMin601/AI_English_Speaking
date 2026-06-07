@@ -80,5 +80,7 @@ PR-05   自定义场景（描述）
 PR-05b  自定义场景 + 可选资料    ← 本文档
 PR-05c  附件内容右侧参考面板（见 `pr-05c-context-material-panel.md`）
 PR-05d  生动教学 + 语音友好 + 上传容量（见 `pr-05d-vivid-teacher-spoken-replies.md`）
-PR-05e  模板 / 历史保存（可选）
+PR-05f  自定义引导式短回复（见 `pr-05f-custom-elicitation.md`）
+PR-05e  体感速度优化（见 `pr-05e-latency-optimization.md`）
+PR-05g  模板 / 历史保存（可选）
 ```

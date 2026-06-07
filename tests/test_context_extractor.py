@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
-from backend.app.core.upload_limits import MAX_CONTEXT_CHARS, MAX_FILE_BYTES
+from backend.app.core.upload_limits import DIALOGUE_EXCERPT_CHARS, MAX_CONTEXT_CHARS, MAX_FILE_BYTES
 from backend.app.services import context_extractor
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -31,6 +31,8 @@ def test_extract_resume_txt():
     assert result["extraction_method"] == "text"
     assert result["mock_ocr"] is False
     assert result["char_count"] <= MAX_CONTEXT_CHARS
+    assert "excerpt_summary" in result
+    assert len(result["excerpt_summary"]) <= DIALOGUE_EXCERPT_CHARS
 
 
 def test_extract_menu_image_uses_ocr_mock():
