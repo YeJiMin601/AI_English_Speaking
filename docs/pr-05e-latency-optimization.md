@@ -115,5 +115,6 @@ session start
 PR-05d  生动教学 + 语音 + 上传容量
 PR-05f  自定义引导式短回复（先做或并行）
 PR-05e  体感速度优化              ← 本文档
+PR-05h  多页材料结构化 + 提问引用（见 `pr-05h-structured-material.md`）
 PR-05g  模板 / 历史保存（可选）
 ```

@@ -74,6 +74,12 @@ class SessionStartResponse(BaseModel):
         default="",
         description="How context text was extracted: text or ocr.",
     )
+    context_has_structure: bool = False
+    context_page_count: int = 0
+    context_outline: str = Field(
+        default="",
+        description="Compact page/section outline when structured material is available.",
+    )
 
 
 class TranscriptTurn(BaseModel):

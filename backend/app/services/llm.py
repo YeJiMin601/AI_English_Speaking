@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 
 from backend.app.config import PROJECT_ROOT, get_settings, resolved_llm_dialogue_model
-from backend.app.core.context_excerpt import dialogue_excerpt
+from backend.app.core.context_excerpt import LOCATION_CITATION_HINT, dialogue_material_excerpt
 from backend.app.services.spoken_text import sanitize_for_speech
 
 PROMPTS_DIR = PROJECT_ROOT / "backend" / "app" / "prompts"
@@ -108,10 +108,13 @@ def _load_context_hint(context_type: str) -> str:
     return ""
 
 
-def _context_material_block(context_material: dict | None) -> str:
+def _context_material_block(
+    context_material: dict | None,
+    history: list[dict] | None = None,
+) -> str:
     if not context_material:
         return ""
-    excerpt = dialogue_excerpt(context_material)
+    excerpt, has_location = dialogue_material_excerpt(context_material, history)
     if not excerpt:
         return ""
     context_type = context_material.get("context_type") or ""
@@ -122,6 +125,8 @@ def _context_material_block(context_material: dict | None) -> str:
         parts.append(label)
     if hint and hint != label:
         parts.append(hint)
+    if has_location:
+        parts.append(LOCATION_CITATION_HINT)
     parts.append(f"--- Uploaded material ({context_material.get('filename', 'file')}) ---")
     parts.append(excerpt)
     return "\n".join(parts)
@@ -148,7 +153,10 @@ def _build_messages(
             system_prompt = f"{system_prompt}\n\n{teaching_style}"
         if explanation_mode:
             system_prompt = f"{system_prompt}\n\n{EXPLANATION_MODE_BLOCK}"
-    for block in (_scene_context_block(scene_context), _context_material_block(context_material)):
+    for block in (
+        _scene_context_block(scene_context),
+        _context_material_block(context_material, history),
+    ):
         if block:
             system_prompt = f"{system_prompt}\n\n{block}"
     messages: list[dict] = [{"role": "system", "content": system_prompt}]

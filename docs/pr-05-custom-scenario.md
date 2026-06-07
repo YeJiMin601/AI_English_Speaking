@@ -91,6 +91,7 @@ PR-05c  附件内容右侧参考面板（见 `pr-05c-context-material-panel.md`�
 PR-05d  生动教学 + 语音友好 + 上传容量（见 `pr-05d-vivid-teacher-spoken-replies.md`）
 PR-05f  自定义引导式短回复（见 `pr-05f-custom-elicitation.md`）
 PR-05e  体感速度优化（见 `pr-05e-latency-optimization.md`）
+PR-05h  多页材料结构化 + 提问引用页码/标题（见 `pr-05h-structured-material.md`）
 PR-05g  模板 / 历史保存（可选）
 PR-04e  PPTX 解析（独立）
 ```

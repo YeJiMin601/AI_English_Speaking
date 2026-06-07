@@ -152,6 +152,7 @@ PR-05f 推荐 **B + prompt** 双保险。
 PR-05d  生动教学 + 语音 + 上传容量（teaching_style 全局 ← 由 05f 收窄）
 PR-05f  自定义引导式短回复              ← 本文档
 PR-05e  体感速度优化
+PR-05h  多页材料结构化 + 提问引用位置（见 `pr-05h-structured-material.md`）
 PR-05g  模板 / 历史保存（可选）
 ```
 

@@ -107,8 +107,9 @@ pytest
 | 自定义场景 + 可选资料上传 | ✅ PR-05b |
 | 右侧原文件资料预览面板 | ✅ PR-05c |
 | 生动教学语气 + 语音无 LaTeX + 上传 10MB/8k 字 | ✅ PR-05d |
-| 自定义引导式短回复（少说多问） | 🔜 PR-05f |
-| 体感速度优化（turbo / excerpt 瘦身） | 🔜 PR-05e |
+| 自定义引导式短回复（少说多问） | ✅ PR-05f |
+| 体感速度优化（turbo / excerpt 瘦身） | ✅ PR-05e |
+| 多页 PDF 结构化（按页 + 标题 + 提问引用） | ✅ PR-05h |
 | PPTX 解析 / 场景模板与历史 | 🔜 PR-04e / PR-05g |
 
 ## PR 路线图
@@ -156,6 +157,7 @@ pytest
 | PR-05d | 生动教学 + 语音无 LaTeX + 上传 10MB/8k 字（teaching 全局，05f 收窄为仅 custom） | [pr-05d-vivid-teacher-spoken-replies.md](docs/pr-05d-vivid-teacher-spoken-replies.md) |
 | PR-05f | custom 默认 15–25 词引导提问；why/mean 单轮 40 词；自动 TTS | [pr-05f-custom-elicitation.md](docs/pr-05f-custom-elicitation.md) |
 | PR-05e | 对话 turbo、excerpt 瘦身、开场减负 | [pr-05e-latency-optimization.md](docs/pr-05e-latency-optimization.md) |
+| PR-05h | 多页材料按页存储、标题/小节 outline、提问引用位置 | [pr-05h-structured-material.md](docs/pr-05h-structured-material.md) |
 | PR-05g | 场景模板 / 练习历史保存（规划） | — |
 
 ### Git 分支栈（参考）
@@ -163,7 +165,8 @@ pytest
 ```text
 main
  └── feat/pr-04c-context-upload
-      └── … → feat/pr-05d-vivid-teacher-upload-limits  (当前最新)
+      └── … → feat/pr-05ef-elicitation-latency  (05e+05f 已推送)
+           └── feat/pr-05h-structured-material  (规划)
 ```
 
 ## 项目结构

@@ -14,7 +14,7 @@ from backend.app.core.upload_limits import (
     PREVIEW_CHARS,
 )
 from backend.app.core.context_excerpt import truncate_text
-from backend.app.services import document_ocr, pdf_render
+from backend.app.services import document_ocr, material_structure, pdf_render
 
 TEXT_EXTENSIONS = {".txt", ".md"}
 PDF_EXTENSIONS = {".pdf"}
@@ -33,7 +33,7 @@ def _normalize_extension(filename: str) -> str:
     return Path(filename or "").suffix.lower()
 
 
-def _extract_pdf_text_layer(data: bytes) -> str:
+def _extract_pdf_pages(data: bytes) -> tuple[list[dict], int]:
     try:
         from pypdf import PdfReader
     except ImportError as exc:
@@ -43,12 +43,13 @@ def _extract_pdf_text_layer(data: bytes) -> str:
         ) from exc
 
     reader = PdfReader(io.BytesIO(data))
-    parts: list[str] = []
-    for page in reader.pages:
-        text = page.extract_text() or ""
-        if text.strip():
-            parts.append(text.strip())
-    return "\n\n".join(parts)
+    page_count = len(reader.pages)
+    pages: list[dict] = []
+    for index, page in enumerate(reader.pages, start=1):
+        text = (page.extract_text() or "").strip()
+        if text:
+            pages.append({"page": index, "text": text, "char_count": len(text)})
+    return pages, page_count
 
 
 def _decode_text_bytes(data: bytes) -> str:
@@ -60,42 +61,55 @@ def _decode_text_bytes(data: bytes) -> str:
     raise HTTPException(status_code=400, detail="Could not decode text file.")
 
 
-async def _ocr_pdf_pages(data: bytes, scenario_id: str) -> tuple[str, bool]:
+def _pages_from_text(text: str) -> tuple[list[dict], int]:
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return [], 0
+    return [{"page": 1, "text": cleaned, "char_count": len(cleaned)}], 1
+
+
+async def _ocr_pdf_pages(
+    data: bytes,
+    scenario_id: str,
+) -> tuple[list[dict], int, bool]:
     try:
         page_images = pdf_render.pdf_pages_to_png_bytes(data)
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    page_count = pdf_render.pdf_page_count(data) or len(page_images)
     if not page_images:
-        return "", False
+        return [], page_count, False
 
-    parts: list[str] = []
+    pages: list[dict] = []
     used_mock = True
-    for image_bytes in page_images:
+    for index, image_bytes in enumerate(page_images, start=1):
         text, mock = await document_ocr.ocr_image_bytes(
             image_bytes,
             "image/png",
             scenario_id=scenario_id,
         )
-        if text.strip():
-            parts.append(text.strip())
+        cleaned = (text or "").strip()
+        if cleaned:
+            pages.append({"page": index, "text": cleaned, "char_count": len(cleaned)})
         used_mock = used_mock and mock
-    return "\n\n".join(parts), used_mock
+    return pages, page_count, used_mock
 
 
-async def _extract_raw_text(
+async def _extract_structured_content(
     data: bytes,
     filename: str,
     scenario_id: str,
-) -> tuple[str, str, bool]:
+) -> tuple[list[dict], int, str, bool, bool]:
     """
-    Returns (raw_text, extraction_method, used_mock_ocr).
-    extraction_method: text | ocr
+    Returns (pages, page_count, extraction_method, used_mock_ocr, ocr_partial).
     """
     ext = _normalize_extension(filename)
 
     if ext in TEXT_EXTENSIONS:
-        return _decode_text_bytes(data), "text", False
+        text = _decode_text_bytes(data)
+        pages, page_count = _pages_from_text(text)
+        return pages, page_count, "text", False, False
 
     if ext in IMAGE_EXTENSIONS:
         mime = IMAGE_MIME_BY_EXT.get(ext, "image/png")
@@ -104,14 +118,16 @@ async def _extract_raw_text(
             mime,
             scenario_id=scenario_id,
         )
-        return text, "ocr", used_mock
+        pages, page_count = _pages_from_text(text)
+        return pages, page_count, "ocr", used_mock, False
 
     if ext in PDF_EXTENSIONS:
-        text_layer = _extract_pdf_text_layer(data)
-        if text_layer.strip():
-            return text_layer, "text", False
-        ocr_text, used_mock = await _ocr_pdf_pages(data, scenario_id)
-        return ocr_text, "ocr", used_mock
+        pages, page_count = _extract_pdf_pages(data)
+        if pages:
+            return pages, page_count, "text", False, False
+        ocr_pages, ocr_page_count, used_mock = await _ocr_pdf_pages(data, scenario_id)
+        ocr_partial = bool(ocr_page_count > len(ocr_pages))
+        return ocr_pages, ocr_page_count, "ocr", used_mock, ocr_partial
 
     raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
@@ -179,10 +195,8 @@ async def extract_context_material(
         )
 
     try:
-        raw_text, extraction_method, mock_ocr = await _extract_raw_text(
-            data,
-            filename,
-            scenario_id,
+        pages, page_count, extraction_method, mock_ocr, ocr_partial = (
+            await _extract_structured_content(data, filename, scenario_id)
         )
     except HTTPException:
         raise
@@ -191,7 +205,7 @@ async def extract_context_material(
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Could not parse uploaded file: {exc}") from exc
 
-    if not raw_text.strip():
+    if not pages:
         raise HTTPException(
             status_code=400,
             detail=(
@@ -200,9 +214,16 @@ async def extract_context_material(
             ),
         )
 
+    structure = material_structure.build_structure(
+        pages,
+        page_count=page_count,
+        ocr_partial=ocr_partial,
+    )
+    raw_text = material_structure.assemble_excerpt_from_pages(structure["pages"])
     excerpt = _truncate(raw_text)
     excerpt_summary = truncate_text(raw_text, DIALOGUE_EXCERPT_CHARS)
-    return {
+
+    result = {
         "context_type": spec.context_type,
         "label_zh": spec.label_zh,
         "label_en": spec.label_en,
@@ -214,4 +235,6 @@ async def extract_context_material(
         "prompt_label": _prompt_label(spec),
         "extraction_method": extraction_method,
         "mock_ocr": mock_ocr,
+        **structure,
     }
+    return result

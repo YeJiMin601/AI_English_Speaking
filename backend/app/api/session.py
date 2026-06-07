@@ -242,6 +242,9 @@ async def start_session(request: Request) -> SessionStartResponse:
         context_excerpt=(context_material or {}).get("excerpt", ""),
         context_char_count=int((context_material or {}).get("char_count") or 0),
         extraction_method=(context_material or {}).get("extraction_method", ""),
+        context_has_structure=bool((context_material or {}).get("structure_version")),
+        context_page_count=int((context_material or {}).get("page_count") or 0),
+        context_outline=(context_material or {}).get("outline_text", ""),
     )
 
 
